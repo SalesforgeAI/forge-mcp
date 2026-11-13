@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
-import { handleTool, buildQuery } from "../../helpers.js";
+import { handleTool, buildQuery, enc } from "../../helpers.js";
 import { reads, adds, changes, acts } from "../annotations.js";
 
 export function registerPrimeforgeWorkspaceTools(server: McpServer, client: ApiClient) {
@@ -59,14 +59,20 @@ export function registerPrimeforgeWorkspaceTools(server: McpServer, client: ApiC
     "primeforge_set_domain_forwarding",
     {
       ...changes("Set Primeforge domain forwarding", { openWorldHint: true }),
-      description: "Set domain forwarding for a PrimeForge workspace",
+      description:
+        "Set the forwarding URL for domains in a PrimeForge workspace, so visitors to those domains are sent to that URL. " +
+        "The domains must belong to the given workspace: IDs from other workspaces are skipped, and the call fails if none of them match.",
       inputSchema: {
-        workspaceId: z.string().describe("Workspace ID"),
-        forwardToDomain: z.string().describe("Domain to forward to"),
+        workspaceId: z.string().describe("Workspace ID the domains belong to"),
+        domainIds: z.array(z.string().min(1)).min(1).describe("Domain IDs (as returned by primeforge_list_domains), not domain names"),
+        forwardingUrl: z.string().url().optional().describe("URL to forward the domains to, e.g. https://example.com. Leave it out to remove their forwarding"),
       },
     },
-    ({ workspaceId, forwardToDomain }) =>
-      handleTool(() => client.post(`/workspaces/${workspaceId}/domains/forwarding`, { forwardToDomain })),
+    // The API takes the workspace from the body, not only from the path.
+    ({ workspaceId, domainIds, forwardingUrl }) =>
+      handleTool(() =>
+        client.post(`/workspaces/${enc(workspaceId)}/domains/forwarding`, { workspaceId, domainIds, forwardingUrl }),
+      ),
   );
 
   server.registerTool(
