@@ -76,6 +76,8 @@ test("invalid product inputs never reach the API", async (t) => {
     ["create_product", { product: { ...card, pain: undefined } }],
     ["update_product", { productId: "p1", product: { solution: "x".repeat(301) } }],
     ["update_product", { productId: "p1", translation: [{ pain: "Neu" }] }],
+    ["update_product", { productId: "p1", product: { idealCustomerProfile: "" } }],
+    ["update_product", { productId: "p1", product: { internalName: "" } }],
     ["delete_product_translation", { productId: "p1" }],
     ["list_products", { limit: 101 }],
   ];

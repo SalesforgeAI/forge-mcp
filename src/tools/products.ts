@@ -14,7 +14,7 @@ const language = z.enum(LANGUAGES).describe("Language the content is written in"
 const cardFields = {
   name: z.string().min(1).describe("Product name the AI uses when it mentions the offering in messages"),
   industry: z.string().min(1).describe('Industry the product sells into, e.g. "Sales technology"'),
-  idealCustomerProfile: z.string().describe('Who the product is sold to, e.g. "Sales teams at B2B SaaS companies"'),
+  idealCustomerProfile: z.string().min(1).describe('Who the product is sold to, e.g. "Sales teams at B2B SaaS companies"'),
   pain: z.string().min(1).max(300).describe(
     "The customer's problem and what it costs them, in active language (struggle, waste, miss). Scored on pain points, business impact and active language",
   ),
@@ -29,7 +29,7 @@ const cardFields = {
   ),
 };
 
-const internalName = z.string().describe("Name the team uses for this product. Never shown to prospects");
+const internalName = z.string().min(1).describe("Name the team uses for this product. Never shown to prospects");
 const cardPatch = z.object(cardFields).partial();
 
 export function registerProductTools(server: McpServer, client: SalesforgeClient) {
