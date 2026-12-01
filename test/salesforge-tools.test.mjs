@@ -61,6 +61,7 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["remove_dnc_entries", { dncs: ["a@example.com", "example.com"] }, "POST", `${core}/dnc/bulk/remove`, { dncs: ["a@example.com", "example.com"] }, 204],
     ["create_sequence_with_steps", sequenceTree, "POST", `${mc}/sequences/tree`, sequenceTree, 201],
     ["update_sequence_settings", { sequenceId: "7", settings: { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 } }, "PATCH", `${mc}/sequences/7/settings`, { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 }],
+    ["list_primebox_threads", { isUnread: true }, "GET", `${core}/threads?isUnread=true`],
   ];
   const listed = (await client.listTools()).tools;
   for (const [name, args, method, url, body, responseStatus = 200] of cases) {

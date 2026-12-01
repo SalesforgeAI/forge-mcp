@@ -25,13 +25,14 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
         searchQuery: z.string().optional().describe("Search threads by keyword"),
         limit: z.number().optional().describe("Max results per page (default 10)"),
         offset: z.number().optional().describe("Offset for pagination"),
-        isUnread: z.boolean().optional().describe("Filter unread threads only")
+        isUnread: z.boolean().optional().describe("true returns only unread threads, false only read threads")
       },
     },
-    ({ workspaceId, positive, filter, labels, excludeLabels, mailboxIds, sequenceIds, searchQuery, limit, offset }) =>
+    ({ workspaceId, positive, filter, labels, excludeLabels, mailboxIds, sequenceIds, searchQuery, limit, offset, isUnread }) =>
       handleTool(() => {
         const params = new URLSearchParams();
         if (positive !== undefined) params.set("positive", String(positive));
+        if (isUnread !== undefined) params.set("isUnread", String(isUnread));
         if (filter) params.set("filter", filter);
         if (searchQuery) params.set("q", searchQuery);
         if (limit !== undefined) params.set("limit", String(limit));
