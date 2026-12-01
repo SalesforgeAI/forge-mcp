@@ -62,6 +62,9 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["create_sequence_with_steps", sequenceTree, "POST", `${mc}/sequences/tree`, sequenceTree, 201],
     ["update_sequence_settings", { sequenceId: "7", settings: { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 } }, "PATCH", `${mc}/sequences/7/settings`, { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 }],
     ["list_primebox_threads", { isUnread: true }, "GET", `${core}/threads?isUnread=true`],
+    ["update_thread", { threadId: "t/1", isUnread: false }, "PATCH", `${core}/threads/t%2F1`, { isUnread: false }],
+    ["update_thread", { threadId: "t1", labelId: null }, "PATCH", `${core}/threads/t1`, { labelId: null }],
+    ["delete_thread", { threadId: "t/1" }, "DELETE", `${core}/threads/t%2F1`, undefined, 204],
   ];
   const listed = (await client.listTools()).tools;
   for (const [name, args, method, url, body, responseStatus = 200] of cases) {
@@ -75,6 +78,7 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     assert.equal(call.headers.Authorization, "test-api-key");
     assert.equal(call.headers["X-Source"], "forge-mcp");
   }
+  status = 200;
   response = { results: [{ index: 0, profile: { id: 1 } }, { index: 1, error: "Already attached" }] };
   const partial = await client.callTool({ name: "bulk_create_sender_profiles", arguments: { workspaceId: "w1", profiles: [{ name: "A" }, { name: "B" }] } });
   assert.deepEqual(JSON.parse(partial.content[0].text), response);
@@ -96,6 +100,7 @@ test("invalid account and contact inputs never reach the API", async (t) => {
     ["get_linkedin_account", { linkedinAccountId: 1.5 }],
     ["submit_linkedin_account_otp", { linkedinAccountId: 42, code: "123" }],
     ["list_tags", { limit: 101 }],
+    ["update_thread", { threadId: "t1" }],
     ["list_dnc_entries", { limit: 1001 }],
     ["remove_dnc_entries", { dncs: [] }],
     ["remove_dnc_entries", { dncs: Array(1001).fill("example.com") }],

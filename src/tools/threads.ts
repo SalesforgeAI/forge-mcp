@@ -124,7 +124,8 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
     {
       description:
         "Update the label (sentiment/status) of a thread. Use after replying to mark a thread as handled, " +
-        "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels.",
+        "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels. " +
+        "update_thread can also remove a label or change read state.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         threadId: z.string().describe("Thread ID"),
@@ -138,5 +139,37 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
           { labelId },
         ),
       ),
+  );
+
+  server.registerTool(
+    "update_thread",
+    {
+      description:
+        "Mark a primebox thread read or unread, change its label, or both. Set labelId to null to remove the label. " +
+        "Get label IDs from list_primebox_labels. Returns the updated thread.",
+      inputSchema: z.object({
+        workspaceId: z.string().min(1).describe("Workspace ID"),
+        threadId: z.string().min(1).describe("Thread ID"),
+        isUnread: z.boolean().optional().describe("true marks the thread unread, false marks it read"),
+        labelId: z.string().nullable().optional().describe("Label ID to set, or null to remove the label"),
+      }).refine(({ isUnread, labelId }) => isUnread !== undefined || labelId !== undefined, {
+        message: "Provide isUnread or labelId",
+      }),
+    },
+    ({ workspaceId, threadId, ...body }) =>
+      handleTool(() => client.corePatch(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`, body)),
+  );
+
+  server.registerTool(
+    "delete_thread",
+    {
+      description: "Delete a primebox thread, the same as the trash button in Primebox.",
+      inputSchema: {
+        workspaceId: z.string().min(1).describe("Workspace ID"),
+        threadId: z.string().min(1).describe("Thread ID"),
+      },
+    },
+    ({ workspaceId, threadId }) =>
+      handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`)),
   );
 }
