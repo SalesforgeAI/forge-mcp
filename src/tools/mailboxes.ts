@@ -100,6 +100,32 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
         return { status: "accepted", message: "Reply queued for sending" };
       }),
   );
+
+  server.registerTool(
+    "forward_email",
+    {
+      description:
+        "Forward an email from its mailbox to new recipients. The forward is queued for sending (async). " +
+        "The original message is included automatically; its attachments are not forwarded.",
+      inputSchema: {
+        workspaceId: z.string().describe("Workspace ID"),
+        mailboxId: z.string().describe("Mailbox ID"),
+        emailId: z.string().describe("Email ID to forward (from get_thread response)"),
+        to: z.array(z.string()).min(1).describe("Recipient email addresses"),
+        cc: z.array(z.string()).optional().describe("CC email addresses"),
+        bcc: z.array(z.string()).optional().describe("BCC email addresses"),
+        body: z.string().optional().describe("Optional note above the forwarded email (HTML supported)"),
+      },
+    },
+    ({ workspaceId, mailboxId, emailId, to, cc, bcc, body }) =>
+      handleTool(async () => {
+        await client.corePost(
+          `/workspaces/${enc(workspaceId)}/mailboxes/${enc(mailboxId)}/emails/${enc(emailId)}/forward`,
+          { tos: to, ccs: cc, bccs: bcc, content: body },
+        );
+        return { status: "accepted", message: "Forward queued for sending" };
+      }),
+  );
   server.registerTool("delete_mailbox", {
     description: "Delete a mailbox connection from Salesforge. Does not delete the email account at its provider.",
     inputSchema: { workspaceId: z.string().min(1), mailboxId: z.string().min(1) },

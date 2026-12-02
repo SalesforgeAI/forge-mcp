@@ -45,7 +45,7 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
   let status = 200;
   t.mock.method(globalThis, "fetch", async (url, init) => {
     calls.push({ url, method: init.method, body: init.body && JSON.parse(init.body), headers: init.headers });
-    return new Response(status === 204 ? null : JSON.stringify(response), { status });
+    return new Response(status === 202 || status === 204 ? null : JSON.stringify(response), { status });
   });
   const cases = [
     ["delete_contact", { contactId: "c/1" }, "DELETE", `${core}/contacts/c%2F1`, undefined, 204],
@@ -61,19 +61,25 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["remove_dnc_entries", { dncs: ["a@example.com", "example.com"] }, "POST", `${core}/dnc/bulk/remove`, { dncs: ["a@example.com", "example.com"] }, 204],
     ["create_sequence_with_steps", sequenceTree, "POST", `${mc}/sequences/tree`, sequenceTree, 201],
     ["update_sequence_settings", { sequenceId: "7", settings: { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 } }, "PATCH", `${mc}/sequences/7/settings`, { oooAutoResumeEnabled: true, oooAutoResumeBufferDays: 5 }],
+    ["list_primebox_threads", { isUnread: true }, "GET", `${core}/threads?isUnread=true`],
+    ["update_thread", { threadId: "t/1", isUnread: false }, "PATCH", `${core}/threads/t%2F1`, { isUnread: false }],
+    ["update_thread", { threadId: "t1", labelId: null }, "PATCH", `${core}/threads/t1`, { labelId: null }],
+    ["delete_thread", { threadId: "t/1" }, "DELETE", `${core}/threads/t%2F1`, undefined, 204],
+    ["forward_email", { mailboxId: "m/1", emailId: "e/1", to: ["a@example.com"], cc: ["b@example.com"], bcc: ["c@example.com"], body: "<p>FYI</p>" }, "POST", `${core}/mailboxes/m%2F1/emails/e%2F1/forward`, { tos: ["a@example.com"], ccs: ["b@example.com"], bccs: ["c@example.com"], content: "<p>FYI</p>" }, 202, { status: "accepted", message: "Forward queued for sending" }],
   ];
   const listed = (await client.listTools()).tools;
-  for (const [name, args, method, url, body, responseStatus = 200] of cases) {
+  for (const [name, args, method, url, body, responseStatus = 200, expected = responseStatus === 204 ? {} : response] of cases) {
     assert.ok(listed.some((tool) => tool.name === name), name);
     status = responseStatus;
     const result = await client.callTool({ name, arguments: { workspaceId: "w/1", ...args } });
     assert.ok(!result.isError, JSON.stringify(result));
-    assert.deepEqual(JSON.parse(result.content[0].text), status === 204 ? {} : response);
+    assert.deepEqual(JSON.parse(result.content[0].text), expected);
     const call = calls.at(-1);
     assert.deepEqual({ url: call.url, method: call.method, body: call.body }, { url, method, body }, name);
     assert.equal(call.headers.Authorization, "test-api-key");
     assert.equal(call.headers["X-Source"], "forge-mcp");
   }
+  status = 200;
   response = { results: [{ index: 0, profile: { id: 1 } }, { index: 1, error: "Already attached" }] };
   const partial = await client.callTool({ name: "bulk_create_sender_profiles", arguments: { workspaceId: "w1", profiles: [{ name: "A" }, { name: "B" }] } });
   assert.deepEqual(JSON.parse(partial.content[0].text), response);
@@ -95,6 +101,8 @@ test("invalid account and contact inputs never reach the API", async (t) => {
     ["get_linkedin_account", { linkedinAccountId: 1.5 }],
     ["submit_linkedin_account_otp", { linkedinAccountId: 42, code: "123" }],
     ["list_tags", { limit: 101 }],
+    ["update_thread", { threadId: "t1" }],
+    ["forward_email", { mailboxId: "m1", emailId: "e1", to: [] }],
     ["list_dnc_entries", { limit: 1001 }],
     ["remove_dnc_entries", { dncs: [] }],
     ["remove_dnc_entries", { dncs: Array(1001).fill("example.com") }],

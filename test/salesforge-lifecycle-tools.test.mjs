@@ -31,6 +31,7 @@ test("SF-10349 lifecycle tools map MCP inputs to public API contracts", async (t
   });
   const cases = [
     ["update_sender_profile", { senderProfileId: "9", updates: { linkedinAccountId: 42 } }, "PATCH", `${mc}/sender-profiles/9`, { linkedinAccountId: 42 }],
+    ["update_sender_profile", { senderProfileId: "9", updates: { linkedinDailyLimits: { message: 20, follow: 0 } } }, "PATCH", `${mc}/sender-profiles/9`, { linkedinDailyLimits: { message: 20, follow: 0 } }],
     ["delete_mailbox", { mailboxId: "m/1" }, "DELETE", `${core}/mailboxes/m%2F1`, undefined, 204],
     ["update_mailbox_connection_settings", { mailboxId: "m1", smtp }, "PATCH", `${core}/mailboxes/m1/connection-settings`, { smtp }],
     ["update_mailbox_connection_settings", { mailboxId: "m1", imap: smtp }, "PATCH", `${core}/mailboxes/m1/connection-settings`, { imap: smtp }],
@@ -70,6 +71,7 @@ test("invalid lifecycle inputs never reach the API", async (t) => {
     ["reconnect_linkedin_account", { linkedinAccountId: 42 }],
     ["reconnect_linkedin_account", { linkedinAccountId: 42, password: "secret", cookies: [{ name: "li_at", value: "test-li-at" }] }],
     ["reconnect_linkedin_account", { linkedinAccountId: 42, email: "a@example.com", cookies: [{ name: "li_at", value: "test-li-at" }] }],
+    ["update_sender_profile", { senderProfileId: "9", updates: { linkedinDailyLimits: { message: 51 } } }],
   ];
   for (const [name, args] of cases) {
     const result = await client.callTool({ name, arguments: { workspaceId: "w1", ...args } });
