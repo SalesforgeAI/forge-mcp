@@ -5,32 +5,32 @@ import { SalesforgeClient } from "./client.js";
 import { ApiClient } from "./api-client.js";
 import { createServer, ProductClients } from "./server.js";
 
-function buildClients(): ProductClients {
+function buildClients(getClientName: () => string | undefined): ProductClients {
   const clients: ProductClients = {};
 
   const sfKey = process.env.SALESFORGE_API_KEY;
-  if (sfKey) clients.salesforge = new SalesforgeClient(sfKey);
+  if (sfKey) clients.salesforge = new SalesforgeClient(sfKey, getClientName);
 
   const pfKey = process.env.PRIMEFORGE_API_KEY;
-  if (pfKey) clients.primeforge = new ApiClient(pfKey, "https://api.primeforge.ai/public", "PrimeForge");
+  if (pfKey) clients.primeforge = new ApiClient(pfKey, "https://api.primeforge.ai/public", "PrimeForge", getClientName);
 
   const lfKey = process.env.LEADSFORGE_API_KEY;
-  if (lfKey) clients.leadsforge = new ApiClient(lfKey, "https://api.leadsforge.ai/public/v1", "LeadsForge");
+  if (lfKey) clients.leadsforge = new ApiClient(lfKey, "https://api.leadsforge.ai/public/v1", "LeadsForge", getClientName);
 
   const ifKey = process.env.INFRAFORGE_API_KEY;
-  if (ifKey) clients.infraforge = new ApiClient(ifKey, "https://api.infraforge.ai/public", "InfraForge");
+  if (ifKey) clients.infraforge = new ApiClient(ifKey, "https://api.infraforge.ai/public", "InfraForge", getClientName);
 
   const wfKey = process.env.WARMFORGE_API_KEY;
-  if (wfKey) clients.warmforge = new ApiClient("Bearer " + wfKey, "https://api.warmforge.ai/public/v1", "WarmForge");
+  if (wfKey) clients.warmforge = new ApiClient("Bearer " + wfKey, "https://api.warmforge.ai/public/v1", "WarmForge", getClientName);
 
   const mfKey = process.env.MAILFORGE_API_KEY;
-  if (mfKey) clients.mailforge = new ApiClient(mfKey, "https://api.mailforge.ai/public", "MailForge");
+  if (mfKey) clients.mailforge = new ApiClient(mfKey, "https://api.mailforge.ai/public", "MailForge", getClientName);
 
   return clients;
 }
 
 async function main() {
-  const clients = buildClients();
+  const clients = buildClients((): string | undefined => server.server.getClientVersion()?.name);
 
   if (!clients.salesforge && !clients.primeforge && !clients.leadsforge && !clients.infraforge && !clients.warmforge && !clients.mailforge) {
     console.error("Error: At least one API key is required. Set SALESFORGE_API_KEY, PRIMEFORGE_API_KEY, LEADSFORGE_API_KEY, INFRAFORGE_API_KEY, WARMFORGE_API_KEY, or MAILFORGE_API_KEY.");

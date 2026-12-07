@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createClientSessions } from "../dist/client-session.js";
 
 /** Wait for a lifecycle event with a bounded deadline. */
 async function waitFor(logs, event, count = 1) {
@@ -18,11 +19,11 @@ async function waitFor(logs, event, count = 1) {
 }
 
 /** Run the HTTP entry point with instrumented SDK cleanup and register teardown. */
-async function startServer(t, mode = "") {
+async function startServer(t, mode = "", sessionSecret = "") {
   const logs = [];
   let pending = "";
   const child = spawn(process.execPath, ["test/fixtures/http-server.mjs"], {
-    env: { ...process.env, PORT: "0", LOG_LEVEL: "debug", TEST_MODE: mode },
+    env: { ...process.env, PORT: "0", LOG_LEVEL: "debug", TEST_MODE: mode, MCP_CLIENT_SESSION_SECRET: sessionSecret },
     stdio: ["ignore", "ignore", "pipe"],
   });
   child.stderr.on("data", (chunk) => {
@@ -46,6 +47,40 @@ async function startServer(t, mode = "") {
 const headers = {
   "X-Salesforge-Key": "test-key", "Content-Type": "application/json", Accept: "application/json, text/event-stream",
 };
+
+test("client sessions expire without exposing the provider credentials", () => {
+  const sessions = createClientSessions("test signing secret shared by two HTTP replicas");
+  const token = sessions.issue("codex", ["provider-credential"], 0);
+  assert.equal(Buffer.from(token.split(".")[0], "base64url").toString().includes("provider-credential"), false);
+  assert.equal(sessions.resolve(token, ["provider-credential"], 1000), "codex");
+  assert.equal(sessions.resolve(token, ["provider-credential"], 60 * 60 * 1000), undefined);
+});
+
+test("an MCP client name follows its key-bound session across HTTP replicas", { timeout: 15000 }, async (t) => {
+  const secret = "test signing secret shared by two HTTP replicas";
+  const [first, second] = await Promise.all([startServer(t, "client-header", secret), startServer(t, "client-header", secret)]);
+  const client = new Client({ name: "claude-code", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(first.url, {
+    requestInit: { headers: { ...headers, "X-MCP-Client": "ignored-caller-header" } },
+    fetch: async (_input, init) => {
+      const replica = new Headers(init?.headers).has("Mcp-Session-Id") ? second : first;
+      return fetch(replica.url, init);
+    },
+  });
+  t.after(() => client.close());
+  await client.connect(transport);
+  assert.ok(transport.sessionId);
+  const result = await client.callTool({ name: "get_me", arguments: {} });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(JSON.parse(result.content[0].text), { accountId: "test-account", client: "claude-code" });
+
+  const rejected = await fetch(second.url, {
+    method: "POST",
+    headers: { ...headers, "X-Salesforge-Key": "different-key", "Mcp-Session-Id": transport.sessionId },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+  });
+  assert.equal(rejected.status, 404);
+});
 
 test("GET/HEAD reject SSE before server creation; OPTIONS and SDK POST operations work", { timeout: 15000 }, async (t) => {
   const { logs, url } = await startServer(t);

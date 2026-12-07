@@ -200,6 +200,8 @@ The server listens on port 3000 by default. API keys are passed as headers per r
 
 The HTTP endpoint uses stateless MCP POST requests. Standalone SSE streams are not offered: `GET /mcp` (and `HEAD`) returns `405 Method Not Allowed` before allocating an MCP server. Per-request servers and transports are closed after handling, on failures, and when clients disconnect before the response finishes.
 
+To enable Salesforge onboarding attribution, configure `MCP_CLIENT_SESSION_SECRET` with the same random secret of at least 32 bytes on every HTTP replica. Initialization issues a signed, one-hour `Mcp-Session-Id` bound to the presented product credentials. After expiry or a credential change, the client reconnects. Forge MCP forwards the handshake client name as `X-MCP-Client` to the product APIs. The stdio server reads the name from its live session and needs no signing secret.
+
 ### Diagnostic logging
 
 Logging is enabled by default as JSON lines on **stderr**, suitable for container log collection. MCP stdio output remains reserved for protocol messages. HTTP requests, including `/health`, receive a generated `X-Request-Id` response header that correlates their request and upstream API logs.
