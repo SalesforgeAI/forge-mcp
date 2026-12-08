@@ -18,7 +18,7 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 **Mailforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, domain availability, auto-renewal, domain masking, forwarding
 
-**Calendio** (18 tools) - Personal booking links for leads, meeting outcomes, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
+**Calendio** (19 tools) - Personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
 
 Only provide API keys for the products you use. Tools for unconfigured products won't appear.
 
@@ -144,6 +144,7 @@ After setup, try asking your AI assistant:
 - "Check if example.com is available on Mailforge"
 - "Give every contact in sequence X their own Calendio booking link"
 - "Which Calendio meetings still need an outcome?"
+- "How are my Calendio booking links converting this month?"
 
 ## Asynchronous Email Validation
 

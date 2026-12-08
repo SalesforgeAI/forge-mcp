@@ -14,6 +14,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
     {
       description: "List Calendio link groups (paginated). A group is a person (one host) or a round-robin team; its members show their calendar status.",
       inputSchema: z.strictObject({ page: pageSchema, size: sizeSchema }),
+      annotations: { readOnlyHint: true },
     },
     ({ page, size }) => handleTool(() => client.get("/meeting-link-groups", buildQuery({ page, size }))),
   );
@@ -23,6 +24,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
     {
       description: "Get a Calendio link group (a person or a round-robin team) by ID, with its members and their calendar status",
       inputSchema: z.strictObject({ id: groupId }),
+      annotations: { readOnlyHint: true },
     },
     ({ id }) => handleTool(() => client.get(`/meeting-link-groups/${enc(id)}`)),
   );
@@ -30,7 +32,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_connect_calendar",
     {
-      description: "Start connecting a host's Google or Microsoft calendar to a link group. Returns a consent URL the host opens in a browser.",
+      description: "Start connecting a host's Google or Microsoft calendar to a person link group. A round-robin team has no calendar of its own: use each member's person group. Returns a consent URL that only the group's host can open, within 15 minutes.",
       inputSchema: z.strictObject({
         id: groupId,
         provider: z.enum(["google", "microsoft"]),
@@ -49,6 +51,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
         from: z.iso.datetime({ offset: true }).describe("Start, ISO date-time"),
         to: z.iso.datetime({ offset: true }).describe("End, ISO date-time"),
       }),
+      annotations: { readOnlyHint: true },
     },
     ({ id, from, to }) =>
       handleTool(() => client.get(`/meeting-link-groups/${enc(id)}/calendar/busy`, buildQuery({ from, to }))),
@@ -57,8 +60,9 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_get_date_overrides",
     {
-      description: "Get a link group's date overrides: days with different hours, or days off",
+      description: "Get a host's date overrides, by their person link group (a round-robin team has none): days with different hours, or days off",
       inputSchema: z.strictObject({ id: groupId }),
+      annotations: { readOnlyHint: true },
     },
     ({ id }) => handleTool(() => client.get(`/meeting-link-groups/${enc(id)}/date-overrides`)),
   );
@@ -66,7 +70,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_replace_date_overrides",
     {
-      description: "Replaces a link group's whole date-override list. Read it first with calendio_get_date_overrides and send the merged list, because days left out lose their override. A date with no intervals is a day off.",
+      description: "Replaces a host's whole date-override list, by their person link group (a round-robin team has none). It applies to every meeting link the host takes bookings for. Read it first with calendio_get_date_overrides and send the merged list, because days left out lose their override. A date with no intervals is a day off.",
       inputSchema: z.strictObject({
         id: groupId,
         timezone: z.string().max(64).describe("IANA timezone the times are in, e.g. Europe/Warsaw"),

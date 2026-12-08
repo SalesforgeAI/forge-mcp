@@ -28,11 +28,22 @@ const id = "9b1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 
 test("every Calendio tool is registered", async (t) => {
   const client = await setup(t);
-  const names = (await client.listTools()).tools
-    .map((tool) => tool.name)
-    .filter((name) => name.startsWith("calendio_"))
-    .sort();
-  assert.deepEqual(names, [
+  const tools = (await client.listTools()).tools.filter((tool) => tool.name.startsWith("calendio_"));
+  const names = (list) => list.map((tool) => tool.name).sort();
+  assert.deepEqual(names(tools.filter((tool) => tool.annotations?.readOnlyHint)), [
+    "calendio_get_busy_times",
+    "calendio_get_date_overrides",
+    "calendio_get_lead_link",
+    "calendio_get_lead_link_analytics",
+    "calendio_get_link_group",
+    "calendio_get_webhook",
+    "calendio_list_availabilities",
+    "calendio_list_lead_links",
+    "calendio_list_link_groups",
+    "calendio_list_meeting_links",
+    "calendio_list_webhooks",
+  ]);
+  assert.deepEqual(names(tools), [
     "calendio_connect_calendar",
     "calendio_create_lead_links",
     "calendio_create_webhook",
@@ -41,6 +52,7 @@ test("every Calendio tool is registered", async (t) => {
     "calendio_get_busy_times",
     "calendio_get_date_overrides",
     "calendio_get_lead_link",
+    "calendio_get_lead_link_analytics",
     "calendio_get_link_group",
     "calendio_get_webhook",
     "calendio_list_availabilities",
@@ -68,7 +80,14 @@ test("Calendio tools map inputs to the public API", async (t) => {
       "POST", "/lead-links", [], { meetingLinkId: linkId, email: "ada@example.com", lead: { first_name: "Ada" }, externalLeadId: "sf:lead:42", context: { campaign: "Q4" } }],
     ["calendio_list_lead_links", { page: 2, size: 50, search: "ada", meetingLinkId: [linkId, otherLinkId], meetingStatus: ["booked", "rescheduled"], meetingOutcome: ["needed"], meetingTime: "upcoming", order: "starts" },
       "GET", "/lead-links", [["page", "2"], ["size", "50"], ["search", "ada"], ["meetingLinkId", linkId], ["meetingLinkId", otherLinkId], ["meetingStatus", "booked"], ["meetingStatus", "rescheduled"], ["meetingOutcome", "needed"], ["meetingTime", "upcoming"], ["order", "starts"]]],
+    ["calendio_create_lead_links", { meetingLinkId: linkId, leads: [{ phone: "+48600700800", linkedinUrl: "https://linkedin.com/in/ada", personalize: true }] },
+      "POST", "/lead-links", [], { meetingLinkId: linkId, phone: "+48600700800", linkedinUrl: "https://linkedin.com/in/ada", personalize: true }],
+    ["calendio_list_lead_links", { meetingStatus: ["not-booked", "proposed", "cancelled-by-lead"], order: "viewed-desc" },
+      "GET", "/lead-links", [["meetingStatus", "not-booked"], ["meetingStatus", "proposed"], ["meetingStatus", "cancelled-by-lead"], ["order", "viewed-desc"]]],
     ["calendio_list_lead_links", {}, "GET", "/lead-links", []],
+    ["calendio_get_lead_link_analytics", {}, "GET", "/analytics/lead-links/total", []],
+    ["calendio_get_lead_link_analytics", { breakdown: "by-host", from: "2026-11-01T00:00:00Z", to: "2026-12-01T00:00:00Z" },
+      "GET", "/analytics/lead-links/by-host", [["from", "2026-11-01T00:00:00Z"], ["to", "2026-12-01T00:00:00Z"]]],
     ["calendio_get_lead_link", { id }, "GET", `/lead-links/${id}`, []],
     ["calendio_delete_lead_link", { id }, "DELETE", `/lead-links/${id}`, []],
     ["calendio_set_meeting_outcome", { id, outcome: "no-show" }, "PUT", `/lead-links/${id}/meeting/outcome`, [], { outcome: "no-show" }],
@@ -121,18 +140,17 @@ test("one failed lead does not stop the batch; results line up with leads", asyn
   assert.deepEqual(JSON.parse(result.content[0].text), {
     results: [
       { ok: true, leadLink: { id: "link-ada@example.com", url: "https://app.calendio.ai/b/ada@example.com" } },
-      { ok: false, email: "bad", error: 'Calendio API error 400: {"_tag":"validation-failed","message":"Invalid email"}' },
+      { ok: false, index: 1, email: "bad", error: 'Calendio API error 400: {"_tag":"validation-failed","message":"Invalid email"}' },
       { ok: true, leadLink: { id: "link-bo@example.com", url: "https://app.calendio.ai/b/bo@example.com" } },
     ],
   });
 });
 
-test("a rate-limited lead waits retryAfterSeconds (capped at 60) and is retried once", async (t) => {
+test("a rate-limited lead is retried once after a short wait; a long wait stops the batch", async (t) => {
   const responses = [
-    json({ _tag: "rate-limited", message: "Slow down", retryAfterSeconds: 90 }, 429),
+    json({ _tag: "rate-limited", message: "Slow down", retryAfterSeconds: 2 }, 429),
     json({ id: "link-1", url: "https://app.calendio.ai/b/1" }),
-    json({ _tag: "rate-limited", message: "Slow down", retryAfterSeconds: 2 }, 429),
-    json({ _tag: "rate-limited", message: "Slow down", retryAfterSeconds: 2 }, 429),
+    json({ _tag: "rate-limited", message: "Slow down", retryAfterSeconds: 90 }, 429),
   ];
   t.mock.method(globalThis, "fetch", async () => responses.shift());
   const waits = [];
@@ -140,16 +158,17 @@ test("a rate-limited lead waits retryAfterSeconds (capped at 60) and is retried 
   const result = await createLeadLinks(
     calendio(),
     linkId,
-    [{ email: "ada@example.com" }, { email: "bo@example.com" }],
+    [{ email: "ada@example.com" }, { email: "bo@example.com" }, { email: "cy@example.com" }],
     async (ms) => { waits.push(ms); },
   );
 
-  assert.deepEqual(waits, [60000, 2000]);
+  assert.deepEqual(waits, [2000]);
   assert.equal(responses.length, 0);
   assert.deepEqual(result, {
     results: [
       { ok: true, leadLink: { id: "link-1", url: "https://app.calendio.ai/b/1" } },
-      { ok: false, email: "bo@example.com", error: 'Calendio API error 429: {"_tag":"rate-limited","message":"Slow down","retryAfterSeconds":2}' },
+      { ok: false, index: 1, email: "bo@example.com", error: 'Calendio API error 429: {"_tag":"rate-limited","message":"Slow down","retryAfterSeconds":90}' },
+      { ok: false, index: 2, email: "cy@example.com", error: "Not attempted: Calendio's rate limit was hit. Wait 90 s, then send the leads with ok: false again." },
     ],
   });
 });
@@ -162,6 +181,8 @@ test("strict schemas reject unknown keys and out-of-range page sizes", async (t)
     ["calendio_list_lead_links", { size: 5 }, /too_small/],
     ["calendio_list_webhooks", { size: 51 }, /too_big/],
     ["calendio_get_lead_link", { id: "not-a-uuid" }, /uuid/],
+    ["calendio_list_lead_links", { order: "viewed" }, /invalid_value/],
+    ["calendio_create_webhook", { url: "http://example.com/hook", events: ["meeting.booked"] }, /url/i],
   ];
   for (const [name, args, reason] of cases) {
     const result = await client.callTool({ name, arguments: args });

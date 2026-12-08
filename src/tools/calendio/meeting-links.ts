@@ -14,6 +14,7 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
         size: sizeSchema,
         groupId: idSchema.optional().describe("Only this link group's meeting links"),
       }),
+      annotations: { readOnlyHint: true },
     },
     ({ page, size, groupId }) =>
       handleTool(() => client.get("/meeting-links", buildQuery({ page, size, groupId }))),
@@ -40,6 +41,7 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
         size: sizeSchema,
         search: z.string().optional().describe("Search by name"),
       }),
+      annotations: { readOnlyHint: true },
     },
     ({ page, size, search }) =>
       handleTool(() => client.get("/availabilities", buildQuery({ page, size, search }))),

@@ -12,6 +12,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
     {
       description: "List Calendio webhook endpoints (paginated)",
       inputSchema: z.strictObject({ page: pageSchema, size: sizeSchema }),
+      annotations: { readOnlyHint: true },
     },
     ({ page, size }) => handleTool(() => client.get("/webhook-endpoints", buildQuery({ page, size }))),
   );
@@ -21,7 +22,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
     {
       description: "Create a Calendio webhook endpoint. The response holds the signing secret, and Calendio never shows it again.",
       inputSchema: z.strictObject({
-        url: z.url().describe("URL that receives the events"),
+        url: z.url({ protocol: /^https$/ }).describe("https:// URL that receives the events"),
         events: z
           .array(z.enum([
             "link.viewed",
@@ -46,6 +47,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
     {
       description: "Get a Calendio webhook endpoint by ID",
       inputSchema: z.strictObject({ id: webhookId }),
+      annotations: { readOnlyHint: true },
     },
     ({ id }) => handleTool(() => client.get(`/webhook-endpoints/${enc(id)}`)),
   );
