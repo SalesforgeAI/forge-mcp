@@ -211,6 +211,30 @@ The server listens on port 3000 by default. API keys are passed as headers per r
 
 The HTTP endpoint uses stateless MCP POST requests. Standalone SSE streams are not offered: `GET /mcp` (and `HEAD`) returns `405 Method Not Allowed` before allocating an MCP server. Per-request servers and transports are closed after handling, on failures, and when clients disconnect before the response finishes.
 
+Onboarding attribution: Forge MCP forwards a client label as `X-MCP-Client` (alongside `X-Source: forge-mcp`) to the product APIs. On HTTP the label is chosen per request, in this order, and the same rules apply to every request, including `initialize` and anything other than `tools/call`:
+
+1. **`X-MCP-Client` request header** supplied by the caller. Characters outside `A-Z a-z 0-9 . _ space / @ + -` are removed, the value is trimmed and limited to 64 characters, and it must contain at least one letter or digit; otherwise it is ignored.
+2. **Session token client name.** When `MCP_CLIENT_SESSION_SECRET` is set (the same random secret of at least 32 bytes on every HTTP replica), `initialize` returns a signed `Mcp-Session-Id` carrying the handshake client name (sanitized with the same rules), bound to the presented product credentials. It does not expire. The session id is optional attribution only: a missing, tampered or other-credential session id is never rejected, the request is simply served without the token's name.
+3. **`User-Agent` fallback.** The leading product token of the `User-Agent` header (for example `Cursor/1.2 (mac)` becomes `cursor`), sanitized the same way. Generic browser, HTTP-library and runtime tokens (such as `Mozilla`, `node`, `undici`, `curl`, `axios`, `python-requests`, `okhttp`, `PostmanRuntime`) are never used as labels, so no label is sent when nothing better is available.
+
+Customers whose MCP client does not echo the session id, or whose `User-Agent` is generic, can set the header in their MCP JSON config:
+
+```json
+{
+  "mcpServers": {
+    "forge": {
+      "url": "https://<forge-mcp-host>/mcp",
+      "headers": {
+        "X-Salesforge-Key": "<your-salesforge-key>",
+        "X-MCP-Client": "my-agent"
+      }
+    }
+  }
+}
+```
+
+The stdio server reads the name from its live MCP session and needs no signing secret or header.
+
 ### Diagnostic logging
 
 Logging is enabled by default as JSON lines on **stderr**, suitable for container log collection. MCP stdio output remains reserved for protocol messages. HTTP requests, including `/health`, receive a generated `X-Request-Id` response header that correlates their request and upstream API logs.

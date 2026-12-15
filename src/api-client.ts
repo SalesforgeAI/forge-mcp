@@ -1,3 +1,4 @@
+import { clientHeaderName } from "./client-session.js";
 import { loggedFetch } from "./logging.js";
 
 export class ApiError extends Error {
@@ -16,6 +17,7 @@ export class ApiClient {
     private apiKey: string,
     private baseUrl: string,
     private product: string,
+    private getClientName?: () => string | undefined,
   ) {}
 
   async get<T>(path: string, query?: Record<string, string | string[]>): Promise<T> {
@@ -73,6 +75,9 @@ export class ApiClient {
       "X-Source": "forge-mcp",
       ...extraHeaders,
     };
+
+    const clientName = clientHeaderName(this.getClientName?.());
+    if (clientName) headers["X-MCP-Client"] = clientName;
 
     const init: RequestInit = { method, headers };
 

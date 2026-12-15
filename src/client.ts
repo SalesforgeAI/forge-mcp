@@ -1,3 +1,4 @@
+import { clientHeaderName } from "./client-session.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { log, loggedFetch } from "./logging.js";
 
@@ -55,7 +56,7 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
 export class SalesforgeClient {
   private apiKey: string;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, private getClientName?: () => string | undefined) {
     if (!apiKey) {
       throw new Error("SALESFORGE_API_KEY is required");
     }
@@ -106,7 +107,7 @@ export class SalesforgeClient {
 
   async coreGetRaw(path: string): Promise<{ contentType: string; data: string }> {
     const url = `${CORE_BASE_URL}${path}`;
-    const init = { method: "GET", headers: { Authorization: this.apiKey, "X-Source": "forge-mcp" } };
+    const init = { method: "GET", headers: this.requestHeaders() };
     return this.send(url, init, async (resp) => {
       const buffer = await resp.arrayBuffer();
       return {
@@ -141,6 +142,14 @@ export class SalesforgeClient {
     }
   }
 
+  /** Provide authorization and attribution for both JSON and raw responses. */
+  private requestHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: this.apiKey, "X-Source": "forge-mcp" };
+    const clientName = clientHeaderName(this.getClientName?.());
+    if (clientName) headers["X-MCP-Client"] = clientName;
+    return headers;
+  }
+
   private async request<T>(
     method: string,
     baseUrl: string,
@@ -163,11 +172,7 @@ export class SalesforgeClient {
       if (qs) url += `?${qs}`;
     }
 
-    const headers: Record<string, string> = {
-      Authorization: this.apiKey,
-      Accept: "application/json",
-      "X-Source": "forge-mcp",
-    };
+    const headers: Record<string, string> = { ...this.requestHeaders(), Accept: "application/json" };
 
     const init: RequestInit = { method, headers };
 

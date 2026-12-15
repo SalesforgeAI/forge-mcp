@@ -2,12 +2,16 @@
 
 import express, { type ErrorRequestHandler } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { SalesforgeClient } from "./client.js";
 import { ApiClient } from "./api-client.js";
 import { createServer, ProductClients } from "./server.js";
+import { clientHeaderName, clientLabelFromUserAgent, createClientSessions, sanitizeClientLabel } from "./client-session.js";
 import { errorFields, log, requestLogging, startRuntimeLogging } from "./logging.js";
 
 const app = express();
+const sessionSecret = process.env.MCP_CLIENT_SESSION_SECRET;
+const clientSessions = sessionSecret ? createClientSessions(sessionSecret) : undefined;
 app.use(requestLogging);
 app.use(express.json());
 
@@ -18,10 +22,10 @@ app.get("/health", (_req, res) => {
 app.use("/mcp", (_req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Expose-Headers", "X-Request-Id");
+  res.setHeader("Access-Control-Expose-Headers", "X-Request-Id, Mcp-Session-Id");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Mcp-Session-Id, mcp-protocol-version, X-Salesforge-Key, X-Primeforge-Key, X-Leadsforge-Key, X-Infraforge-Key, X-Warmforge-Key, X-Mailforge-Key, X-Calendio-Key",
+    "Content-Type, Mcp-Session-Id, mcp-protocol-version, X-MCP-Client, X-Salesforge-Key, X-Primeforge-Key, X-Leadsforge-Key, X-Infraforge-Key, X-Warmforge-Key, X-Mailforge-Key, X-Calendio-Key",
   );
   if (_req.method === "OPTIONS") {
     res.status(204).end();
@@ -54,13 +58,26 @@ app.all("/mcp", async (req, res) => {
     return;
   }
 
+  const keys = [sfKey, pfKey, lfKey, ifKey, wfKey, mfKey, calKey];
+  const initialize = req.method === "POST" && isInitializeRequest(req.body) ? req.body : undefined;
+  const presentedSession = req.get("Mcp-Session-Id");
+  const tokenClientName = clientSessions && !initialize && presentedSession
+    ? clientSessions.resolve(presentedSession, keys)
+    : undefined;
+  const clientName = sanitizeClientLabel(req.get("X-MCP-Client"))
+    ?? tokenClientName
+    ?? clientLabelFromUserAgent(req.get("User-Agent"));
+  const initialClientName = clientHeaderName(initialize?.params.clientInfo.name);
+  const sessionId = clientSessions && initialClientName ? clientSessions.issue(initialClientName, keys) : undefined;
+  const getClientName = () => clientName;
+
   const clients: ProductClients = {};
-  if (sfKey) clients.salesforge = new SalesforgeClient(sfKey);
-  if (pfKey) clients.primeforge = new ApiClient(pfKey, "https://api.primeforge.ai/public", "PrimeForge");
-  if (lfKey) clients.leadsforge = new ApiClient(lfKey, "https://api.leadsforge.ai/public/v1", "LeadsForge");
-  if (ifKey) clients.infraforge = new ApiClient(ifKey, "https://api.infraforge.ai/public", "InfraForge");
-  if (wfKey) clients.warmforge = new ApiClient("Bearer " + wfKey, "https://api.warmforge.ai/public/v1", "WarmForge");
-  if (mfKey) clients.mailforge = new ApiClient(mfKey, "https://api.mailforge.ai/public", "MailForge");
+  if (sfKey) clients.salesforge = new SalesforgeClient(sfKey, getClientName);
+  if (pfKey) clients.primeforge = new ApiClient(pfKey, "https://api.primeforge.ai/public", "PrimeForge", getClientName);
+  if (lfKey) clients.leadsforge = new ApiClient(lfKey, "https://api.leadsforge.ai/public/v1", "LeadsForge", getClientName);
+  if (ifKey) clients.infraforge = new ApiClient(ifKey, "https://api.infraforge.ai/public", "InfraForge", getClientName);
+  if (wfKey) clients.warmforge = new ApiClient("Bearer " + wfKey, "https://api.warmforge.ai/public/v1", "WarmForge", getClientName);
+  if (mfKey) clients.mailforge = new ApiClient(mfKey, "https://api.mailforge.ai/public", "MailForge", getClientName);
   if (calKey) clients.calendio = new ApiClient("Bearer " + calKey, "https://api.calendio.ai/v1", "Calendio");
 
   let stage = "create_server";
@@ -95,7 +112,10 @@ app.all("/mcp", async (req, res) => {
     if (res.destroyed) return;
     server = createServer(clients);
     log("debug", "mcp.server.created", { durationMs: Math.round(performance.now() - started), products: Object.keys(clients) });
-    transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
+    transport = new StreamableHTTPServerTransport({
+      enableJsonResponse: true,
+      sessionIdGenerator: sessionId ? () => sessionId : undefined,
+    });
 
     stage = "connect";
     await server.connect(transport);
