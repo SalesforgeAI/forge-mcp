@@ -103,7 +103,7 @@ test("an MCP client name follows its key-bound session across HTTP replicas", { 
 test("attribution precedence: X-MCP-Client header, then session token, then User-Agent", { timeout: 15000 }, async (t) => {
   const { url } = await startServer(t, "client-header", "test signing secret shared by two HTTP replicas");
   const sessions = createClientSessions("test signing secret shared by two HTTP replicas");
-  const session = sessions.issue("from-token", ["test-key", ...Array(5).fill(undefined)]);
+  const session = sessions.issue("from-token", ["test-key", ...Array(6).fill(undefined)]);
   const userAgent = { "User-Agent": "Some-Tool/9.9 (linux)" };
 
   assert.equal(await upstreamClient(url, { ...userAgent, "Mcp-Session-Id": session, "X-MCP-Client": "  my-agent/2 " }), "my-agent/2");
