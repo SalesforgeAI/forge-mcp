@@ -6,7 +6,7 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { SalesforgeClient } from "./client.js";
 import { ApiClient } from "./api-client.js";
 import { createServer, ProductClients } from "./server.js";
-import { clientHeaderName, createClientSessions } from "./client-session.js";
+import { clientHeaderName, clientLabelFromUserAgent, createClientSessions, sanitizeClientLabel } from "./client-session.js";
 import { errorFields, log, requestLogging, startRuntimeLogging } from "./logging.js";
 
 const app = express();
@@ -25,7 +25,7 @@ app.use("/mcp", (_req, res, next) => {
   res.setHeader("Access-Control-Expose-Headers", "X-Request-Id, Mcp-Session-Id");
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Mcp-Session-Id, mcp-protocol-version, X-Salesforge-Key, X-Primeforge-Key, X-Leadsforge-Key, X-Infraforge-Key, X-Warmforge-Key, X-Mailforge-Key",
+    "Content-Type, Mcp-Session-Id, mcp-protocol-version, X-MCP-Client, X-Salesforge-Key, X-Primeforge-Key, X-Leadsforge-Key, X-Infraforge-Key, X-Warmforge-Key, X-Mailforge-Key",
   );
   if (_req.method === "OPTIONS") {
     res.status(204).end();
@@ -60,13 +60,12 @@ app.all("/mcp", async (req, res) => {
   const keys = [sfKey, pfKey, lfKey, ifKey, wfKey, mfKey];
   const initialize = req.method === "POST" && isInitializeRequest(req.body) ? req.body : undefined;
   const presentedSession = req.get("Mcp-Session-Id");
-  const clientName = clientSessions && !initialize && presentedSession
+  const tokenClientName = clientSessions && !initialize && presentedSession
     ? clientSessions.resolve(presentedSession, keys)
     : undefined;
-  if (clientSessions && !initialize && presentedSession && !clientName) {
-    res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "Session not found" }, id: null });
-    return;
-  }
+  const clientName = sanitizeClientLabel(req.get("X-MCP-Client"))
+    ?? tokenClientName
+    ?? clientLabelFromUserAgent(req.get("User-Agent"));
   const initialClientName = clientHeaderName(initialize?.params.clientInfo.name);
   const sessionId = clientSessions && initialClientName ? clientSessions.issue(initialClientName, keys) : undefined;
   const getClientName = () => clientName;
