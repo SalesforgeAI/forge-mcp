@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool } from "../../helpers.js";
+import { reads, changes, acts } from "../annotations.js";
 
 export function registerMailforgeMailboxTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "mailforge_list_mailboxes",
     {
+      ...reads("List Mailforge mailboxes"),
       description: "List all mailboxes in MailForge",
       inputSchema: {},
     },
@@ -16,6 +18,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_get_mailbox",
     {
+      ...reads("Get Mailforge mailbox"),
       description: "Get a specific MailForge mailbox by ID",
       inputSchema: {
         mailboxID: z.string().describe("Mailbox ID"),
@@ -27,6 +30,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_purchase_mailboxes",
     {
+      ...acts("Buy Mailforge mailboxes"),
       description: "Purchase mailboxes in MailForge",
       inputSchema: {
         mailboxes: z.array(z.object({
@@ -45,6 +49,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_update_mailbox",
     {
+      ...changes("Update Mailforge mailbox", { openWorldHint: true }),
       description: "Update a MailForge mailbox",
       inputSchema: {
         mailboxID: z.string().describe("Mailbox ID"),
@@ -62,6 +67,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_delete_mailbox",
     {
+      ...changes("Delete Mailforge mailbox"),
       description: "Delete a MailForge mailbox",
       inputSchema: {
         mailboxID: z.string().describe("Mailbox ID"),
@@ -74,6 +80,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_bulk_forward_mailboxes",
     {
+      ...changes("Set Mailforge forwarding in bulk", { openWorldHint: true }),
       description: "Set forwarding email for multiple MailForge mailboxes",
       inputSchema: {
         forwardingEmail: z.string().describe("Email to forward to"),
@@ -88,6 +95,7 @@ export function registerMailforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "mailforge_adjust_topup_amount",
     {
+      ...changes("Adjust Mailforge mailbox top-up"),
       description: "Adjust the mailbox top-up amount in MailForge",
       inputSchema: {
         amount: z.number().describe("New top-up amount"),

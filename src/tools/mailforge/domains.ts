@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery } from "../../helpers.js";
+import { reads, changes, acts } from "../annotations.js";
 
 export function registerMailforgeDomainTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "mailforge_list_domains",
     {
+      ...reads("List Mailforge domains"),
       description: "List domains in MailForge, optionally filtered by status",
       inputSchema: {
         status: z.enum(["active", "pending", "failed", "expired"]).optional().describe("Filter by domain status"),
@@ -19,6 +21,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_purchase_domains",
     {
+      ...acts("Buy Mailforge domains"),
       description: "Purchase domains in MailForge",
       inputSchema: {
         domains: z.array(z.string()).describe("Domain names to purchase"),
@@ -33,6 +36,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_check_domain_availability",
     {
+      ...reads("Check Mailforge domain availability", { openWorldHint: true }),
       description: "Check if a domain is available for purchase in MailForge",
       inputSchema: {
         domain: z.string().describe("Domain to check"),
@@ -45,6 +49,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_check_domain_availability_bulk",
     {
+      ...reads("Check Mailforge domain availability in bulk", { openWorldHint: true }),
       description: "Check availability of multiple domains in MailForge (max 100)",
       inputSchema: {
         domains: z.array(z.string()).describe("Domains to check"),
@@ -57,6 +62,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_transfer_domains",
     {
+      ...changes("Transfer domains to Mailforge", { openWorldHint: true }),
       description: "Transfer domains into MailForge",
       inputSchema: {
         domains: z.array(z.string()).describe("Domains to transfer"),
@@ -71,6 +77,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_get_domain_dns",
     {
+      ...reads("Get Mailforge domain DNS"),
       description: "Get DNS records for a MailForge domain",
       inputSchema: {
         domainID: z.string().describe("Domain ID"),
@@ -82,6 +89,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_update_domain_dns",
     {
+      ...changes("Update Mailforge domain DNS", { openWorldHint: true }),
       description: "Update DNS records for a MailForge domain",
       inputSchema: {
         domainID: z.string().describe("Domain ID"),
@@ -100,6 +108,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_bulk_dns_update",
     {
+      ...changes("Update Mailforge DNS in bulk", { openWorldHint: true }),
       description: "Bulk update DNS across multiple MailForge domains",
       inputSchema: {
         domains: z.array(z.string()).describe("Domain names"),
@@ -115,6 +124,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_enable_autorenew",
     {
+      ...changes("Turn on Mailforge domain auto-renewal"),
       description: "Enable auto-renewal for a MailForge domain",
       inputSchema: {
         domainID: z.string().describe("Domain ID"),
@@ -127,6 +137,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_disable_autorenew",
     {
+      ...changes("Turn off Mailforge domain auto-renewal"),
       description: "Disable auto-renewal for a MailForge domain",
       inputSchema: {
         domainID: z.string().describe("Domain ID"),
@@ -139,6 +150,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_bulk_enable_autorenew",
     {
+      ...changes("Turn on Mailforge auto-renewal in bulk"),
       description: "Enable auto-renewal for multiple MailForge domains",
       inputSchema: {
         domainIds: z.array(z.string()).describe("Domain IDs"),
@@ -151,6 +163,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_bulk_disable_autorenew",
     {
+      ...changes("Turn off Mailforge auto-renewal in bulk"),
       description: "Disable auto-renewal for multiple MailForge domains",
       inputSchema: {
         domainIds: z.array(z.string()).describe("Domain IDs"),
@@ -163,6 +176,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_update_domain_forwards",
     {
+      ...changes("Update Mailforge domain forwarding", { openWorldHint: true }),
       description: "Update forwarding settings for MailForge domains",
       inputSchema: {
         forwards: z.array(z.object({
@@ -179,6 +193,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_purchase_domain_masking",
     {
+      ...acts("Buy Mailforge domain masking"),
       description: "Purchase domain masking for MailForge domains",
       inputSchema: {
         domainIds: z.array(z.string()).describe("Domain IDs"),
@@ -192,6 +207,7 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
   server.registerTool(
     "mailforge_delete_domain_masking",
     {
+      ...changes("Delete Mailforge domain masking", { openWorldHint: true }),
       description: "Delete domain masking for a MailForge domain",
       inputSchema: {
         domainID: z.string().describe("Domain ID"),
