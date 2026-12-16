@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery } from "../../helpers.js";
+import { reads } from "../annotations.js";
 
 const includeExclude = z
   .strictObject({
@@ -86,6 +87,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_balance",
     {
+      ...reads("Get Leadsforge credit balance"),
       description: "Get LeadsForge credit balance",
       inputSchema: {},
     },
@@ -95,6 +97,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_search",
     {
+      ...reads("Search Leadsforge leads", { openWorldHint: true }),
       description:
         "Search for leads in LeadsForge. Returns lead previews only — emails/LinkedIn require a follow-up call to leadsforge_enrich_emails / leadsforge_enrich_linkedin with the returned person IDs. For pagination, pass the cursor from the previous response as `cursor` — when cursor is set, filters are ignored and the prior result is scrolled.",
       inputSchema: z.strictObject({
@@ -114,6 +117,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_count_search_results",
     {
+      ...reads("Count Leadsforge leads", { openWorldHint: true }),
       description: "Count leads matching a filter set without returning them. Free. Same filters as leadsforge_search, no limit or cursor. Use it to size an audience before searching.",
       inputSchema: z.strictObject(searchFilters),
     },
@@ -123,6 +127,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_industry_filters",
     {
+      ...reads("Get Leadsforge search industry filters"),
       description: "Search the industry values accepted by companyIndustries in leadsforge_search. Values are exact and case sensitive, send them verbatim.",
       inputSchema: z.strictObject({
         search: z.string().optional().describe("Filter industries by name"),
@@ -137,6 +142,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_seniority_filters",
     {
+      ...reads("Get Leadsforge search seniority filters"),
       description: "Get the seniority values accepted by leadSeniorities in leadsforge_search",
       inputSchema: {},
     },
@@ -146,6 +152,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_department_filters",
     {
+      ...reads("Get Leadsforge search department filters"),
       description: "Get the department values accepted by leadDepartments in leadsforge_search",
       inputSchema: {},
     },
@@ -155,6 +162,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_company_type_filters",
     {
+      ...reads("Get Leadsforge search company type filters"),
       description: "Get the company type values accepted by companyTypes in leadsforge_search",
       inputSchema: {},
     },
@@ -164,6 +172,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_funding_type_filters",
     {
+      ...reads("Get Leadsforge search funding type filters"),
       description: "Get the funding round values accepted by companyFundingRounds in leadsforge_search",
       inputSchema: {},
     },
@@ -173,6 +182,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
   server.registerTool(
     "leadsforge_get_search_revenue_range_filters",
     {
+      ...reads("Get Leadsforge search revenue range filters"),
       description: "Get the revenue range values accepted by companyRevenueRanges in leadsforge_search",
       inputSchema: {},
     },
