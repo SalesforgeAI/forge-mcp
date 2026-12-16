@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient, type QueryParams } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, changes } from "./annotations.js";
 
 const VALIDATION_STATUSES = [
   "safe",
@@ -43,6 +44,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "list_contacts",
     {
+      ...reads("List contacts"),
       description: "List contacts in a workspace using cursor pagination. Omit cursor for the first page; pass nextCursor from the response with the same workspace and filters for the next page. Stop when hasMore is false (nextCursor is absent). Responses contain data, limit, hasMore and nextCursor, without a total count. Use count_contacts only when a total is needed.",
       inputSchema: {
         ...contactFilters.shape,
@@ -61,6 +63,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "count_contacts",
     {
+      ...reads("Count contacts"),
       description: "Get the exact total number of active contacts matching the same filters as list_contacts. Returns { total }. Call only when a total is needed; counts can be expensive and are not required for cursor pagination. Does not accept cursor, limit or offset.",
       inputSchema: contactFilters.shape,
     },
@@ -90,6 +93,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "create_contact",
     {
+      ...changes("Create contact"),
       description:
         "Create a contact in a workspace. If a contact with the same email or LinkedIn URL already exists, it is updated (including customVars).",
       inputSchema: {
@@ -104,6 +108,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "update_contact",
     {
+      ...changes("Update contact"),
       description:
         "Update a contact matched by email or LinkedIn URL (upsert). Use customVars to set or overwrite custom variables as key-value pairs, same shape as create_contact.",
       inputSchema: {
@@ -118,6 +123,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "bulk_create_contacts",
     {
+      ...changes("Create contacts in bulk"),
       description:
         "Create up to 100 contacts in a workspace at once. Existing contacts matched by email or LinkedIn URL are updated (including customVars).",
       inputSchema: {
@@ -132,6 +138,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "bulk_update_contacts",
     {
+      ...changes("Update contacts in bulk"),
       description:
         "Update up to 100 contacts at once (upsert by email or LinkedIn URL). Each contact can include customVars as key-value pairs, same shape as bulk_create_contacts.",
       inputSchema: {
@@ -146,6 +153,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "get_contact",
     {
+      ...reads("Get contact"),
       description: "Get a contact by ID",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -156,12 +164,14 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
       handleTool(() => client.coreGet(`/workspaces/${enc(workspaceId)}/contacts/${enc(contactId)}`)),
   );
   server.registerTool("delete_contact", {
+    ...changes("Delete contact"),
     description: "Delete a contact from the workspace.",
     inputSchema: { workspaceId: z.string().min(1), contactId: z.string().min(1) },
   }, ({ workspaceId, contactId }) =>
     handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/contacts/${enc(contactId)}`)));
 
   server.registerTool("bulk_delete_contacts", {
+    ...changes("Delete contacts in bulk"),
     description: "Delete 1–1000 contacts. IDs outside the workspace are ignored.",
     inputSchema: {
       workspaceId: z.string().min(1),
