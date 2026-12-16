@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery } from "../../helpers.js";
+import { reads, changes, acts } from "../annotations.js";
 
 export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "infraforge_list_workspaces",
     {
+      ...reads("List Infraforge workspaces"),
       description: "List InfraForge workspaces",
       inputSchema: {},
     },
@@ -16,6 +18,7 @@ export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiC
   server.registerTool(
     "infraforge_create_workspace",
     {
+      ...acts("Create Infraforge workspace"),
       description: "Create an InfraForge workspace",
       inputSchema: {
         name: z.string().describe("Workspace name (1-50 chars)"),
@@ -28,6 +31,7 @@ export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiC
   server.registerTool(
     "infraforge_update_workspace",
     {
+      ...changes("Update Infraforge workspace"),
       description: "Update an InfraForge workspace",
       inputSchema: {
         workspaceID: z.string().describe("Workspace ID"),
@@ -41,6 +45,7 @@ export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiC
   server.registerTool(
     "infraforge_delete_workspace",
     {
+      ...changes("Delete Infraforge workspace"),
       description: "Delete an InfraForge workspace",
       inputSchema: {
         workspaceID: z.string().describe("Workspace ID"),
@@ -52,6 +57,7 @@ export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiC
   server.registerTool(
     "infraforge_export_mailboxes",
     {
+      ...reads("Export Infraforge mailboxes"),
       description: "Export InfraForge mailboxes",
       inputSchema: {
         workspaceID: z.string().describe("Workspace ID"),
@@ -65,6 +71,7 @@ export function registerInfraforgeWorkspaceTools(server: McpServer, client: ApiC
   server.registerTool(
     "infraforge_export_to_salesforge",
     {
+      ...acts("Export Infraforge mailboxes to Salesforge"),
       description: "Export InfraForge mailboxes to Salesforge",
       inputSchema: {
         body: z.record(z.string(), z.any()).describe("Export payload with mailbox IDs"),
