@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool } from "../../helpers.js";
 import { idSchema } from "./schemas.js";
+import { reads } from "../annotations.js";
 
 /** Every Calendio tool takes it: a connection's key works in several workspaces, a workspace's own key in one. */
 export const workspaceSchema = idSchema
@@ -18,9 +19,9 @@ export function registerCalendioWorkspaceTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_list_workspaces",
     {
+      ...reads("List Calendio workspaces"),
       description: "List the Calendio workspaces this connection can act in. When there are several, ask the user which one to use and send its id as workspaceId to the other calendio tools. IDs of links, groups and webhooks belong to one workspace, so use the same workspaceId for them.",
       inputSchema: z.strictObject({}),
-      annotations: { readOnlyHint: true },
     },
     () => handleTool(() => client.get("/workspaces")),
   );

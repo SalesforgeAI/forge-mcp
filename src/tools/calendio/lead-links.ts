@@ -4,6 +4,7 @@ import { ApiClient, ApiError } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
+import { reads, changes, acts } from "../annotations.js";
 
 const leadSchema = z.strictObject({
   email: z
@@ -91,6 +92,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_create_lead_links",
     {
+      ...acts("Create Calendio lead links"),
       description: [
         "Create a personal Calendio booking link for each lead on one meeting link (get meetingLinkId from calendio_list_meeting_links).",
         "A lead with an email is safe to repeat: an email already linked to that meeting link gets its existing link back, unchanged. A lead without an email gets a new link on every call, so never send one that succeeded again.",
@@ -112,6 +114,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_list_lead_links",
     {
+      ...reads("List Calendio lead links"),
       description: [
         "List Calendio lead links (paginated, oldest first by default) with each lead's current meeting.",
         "meetingOutcome needed matches meetings that ended and still need an outcome. Set it with calendio_set_meeting_outcome.",
@@ -135,7 +138,6 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
         order: z.enum(["created", "created-desc", "starts", "starts-desc", "viewed-desc"]).optional()
           .describe("created (default), created-desc, starts (soonest meeting first), starts-desc, viewed-desc (opened by the lead most recently first)"),
       }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, page, size, search, meetingLinkId, meetingStatus, meetingOutcome, meetingTime, order }) =>
       handleTool(() =>
@@ -149,9 +151,9 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_get_lead_link",
     {
+      ...reads("Get Calendio lead link"),
       description: "Get a Calendio lead link by ID, with its current meeting",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: idSchema.describe("Lead link ID") }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/lead-links/${enc(id)}`)),
   );
@@ -159,6 +161,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_delete_lead_link",
     {
+      ...changes("Delete Calendio lead link"),
       description: "Delete a Calendio lead link; its booking URL stops working",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: idSchema.describe("Lead link ID") }),
     },
@@ -168,6 +171,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_set_meeting_outcome",
     {
+      ...changes("Set Calendio meeting outcome"),
       description: "Set the outcome of a lead link's current meeting: held, no-show or unknown. pending undoes an outcome set by mistake.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -181,6 +185,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
   server.registerTool(
     "calendio_get_lead_link_analytics",
     {
+      ...reads("Get Calendio lead link analytics"),
       description: [
         "Get the funnel of Calendio lead links: how many were made, and how many leads opened their page, booked, cancelled, met (held) or did not come (noShow).",
         "It counts the lead links made between from and to, and what became of them since; leave both out to count every link.",
@@ -194,7 +199,6 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
         from: z.iso.datetime({ offset: true }).optional().describe("Only links made from this ISO date-time on"),
         to: z.iso.datetime({ offset: true }).optional().describe("Only links made before this ISO date-time; must be after from"),
       }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, breakdown = "total", from, to }) =>
       handleTool(() => inWorkspace(client, workspaceId).get(`/analytics/lead-links/${breakdown}`, buildQuery({ from, to }))),

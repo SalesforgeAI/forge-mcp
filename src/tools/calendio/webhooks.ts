@@ -4,6 +4,7 @@ import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
+import { reads, adds, changes } from "../annotations.js";
 
 const webhookId = idSchema.describe("Webhook endpoint ID");
 
@@ -11,9 +12,9 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
   server.registerTool(
     "calendio_list_webhooks",
     {
+      ...reads("List Calendio webhooks"),
       description: "List Calendio webhook endpoints (paginated)",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, page: pageSchema, size: sizeSchema }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, page, size }) => handleTool(() => inWorkspace(client, workspaceId).get("/webhook-endpoints", buildQuery({ page, size }))),
   );
@@ -21,6 +22,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
   server.registerTool(
     "calendio_create_webhook",
     {
+      ...adds("Create Calendio webhook", { openWorldHint: true }),
       description: "Create a Calendio webhook endpoint. The response holds the signing secret, and Calendio never shows it again.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -47,9 +49,9 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
   server.registerTool(
     "calendio_get_webhook",
     {
+      ...reads("Get Calendio webhook"),
       description: "Get a Calendio webhook endpoint by ID",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: webhookId }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/webhook-endpoints/${enc(id)}`)),
   );
@@ -57,6 +59,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
   server.registerTool(
     "calendio_delete_webhook",
     {
+      ...changes("Delete Calendio webhook"),
       description: "Delete a Calendio webhook endpoint",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: webhookId }),
     },
