@@ -192,6 +192,7 @@ src/
 ├── client.ts             # legacy client
 ├── helpers.ts            # shared utilities
 └── tools/
+    ├── annotations.ts    # title and hint presets every tool uses
     ├── identity.ts       # API key validation
     ├── account.ts        # account credit balances and subscription
     ├── workspaces.ts     # workspace management
