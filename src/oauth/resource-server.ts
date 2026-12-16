@@ -92,7 +92,7 @@ export function createResourceServer(config: ResourceServerConfig): ResourceServ
     authorization_servers: [config.issuer],
     scopes_supported: config.scopes,
     bearer_methods_supported: ["header"],
-    resource_name: "Salesforge",
+    resource_name: "Forge MCP",
   };
 
   const router = express.Router();

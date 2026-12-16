@@ -106,6 +106,7 @@ test("unauthenticated /mcp gets a challenge pointing at metadata that names the 
     assert.equal(body.resource, resourceUrl);
     assert.deepEqual(body.authorization_servers, [issuer.url]);
     assert.deepEqual(body.scopes_supported, ["full_access"]);
+    assert.equal(body.resource_name, "Forge MCP");
   }
   assert.equal((await fetch(`${base}/.well-known/oauth-authorization-server`)).status, 404,
     "this server is not an authorization server");
