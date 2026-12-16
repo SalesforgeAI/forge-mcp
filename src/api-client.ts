@@ -16,6 +16,11 @@ export function revokedKeyMessage(product: string): string {
   return `${product} no longer accepts this connection's API key. Connect this app to your Forge account again to restore access.`;
 }
 
+/** The response's JSON, or an empty object when it has no body: a 204 never has one, and a 202 may not. */
+function parseJson(text: string) {
+  return text ? JSON.parse(text) : {};
+}
+
 /**
  * `onUnauthorized` is set for OAuth connections only: their key is a managed one, so a 401 means the product no
  * longer has it. Reports it and drops the body; the caller then throws with revokedKeyMessage.
@@ -54,6 +59,11 @@ export class ApiClient {
     return this.request<T>("POST", path, query, body, headers);
   }
 
+  /** For an endpoint that answers with plain text, such as a CSV, instead of JSON. */
+  async postForText(path: string, body?: unknown): Promise<string> {
+    return this.request("POST", path, undefined, body, { Accept: "text/plain" }, (text) => text);
+  }
+
   async patch<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>("PATCH", path, undefined, body);
   }
@@ -72,6 +82,7 @@ export class ApiClient {
     query?: Record<string, string | string[]>,
     body?: unknown,
     extraHeaders?: Record<string, string>,
+    parse: (text: string) => T = parseJson,
   ): Promise<T> {
     let url = `${this.baseUrl}${path}`;
     if (query) {
@@ -112,13 +123,7 @@ export class ApiClient {
         throw new ApiError(resp.status, text, this.product);
       }
 
-      // 204 No Content has no body; 202 Accepted may omit one too
-      const text = await resp.text();
-      if (!text) {
-        return {} as T;
-      }
-
-      return JSON.parse(text) as T;
+      return parse(await resp.text());
     });
   }
 }
