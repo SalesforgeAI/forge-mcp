@@ -20,7 +20,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
     "leadsforge_search_lookalikes",
     {
       ...acts("Find lookalike companies with Leadsforge"),
-      description: "Search for companies similar to provided domains. Costs 1 credit per company returned. Use leadsforge_preview_lookalikes first for a free look.",
+      description: "Search for companies similar to provided domains. Costs 1 credit per company returned. Use leadsforge_preview_lookalikes first for a look that is not charged per company.",
       inputSchema: z.strictObject({
         ...lookalikeFilters,
         page: z.number().optional().describe("Page number (min 1; defaults to 1 — server rejects omission)"),
@@ -43,7 +43,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
     "leadsforge_preview_lookalikes",
     {
       ...reads("Preview lookalike companies with Leadsforge", { openWorldHint: true }),
-      description: "Free preview of companies similar to provided domains. No credits, company details only. To get people at those companies, pass a returned domain into leadsforge_search as companyDomains.include.",
+      description: "Preview companies similar to provided domains, company details only. Free up to a monthly number of calls, then 1 credit per call. To get people at those companies, pass a returned domain into leadsforge_search as companyDomains.include.",
       inputSchema: z.strictObject(lookalikeFilters),
     },
     (body) => handleTool(() => client.post("/lookalikes/preview", body)),

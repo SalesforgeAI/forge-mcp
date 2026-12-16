@@ -240,7 +240,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
     "set_sequence_status",
     {
       ...acts("Pause or resume sequence", { idempotentHint: true }),
-      description: "Pause or activate a multichannel sequence",
+      description: "Pause or activate a multichannel sequence. Activating a paused sequence resumes sending, and activating a draft launches it.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),

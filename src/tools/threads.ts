@@ -129,7 +129,8 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
       ...acts("Update thread label"),
       description:
         "Update the label (sentiment/status) of a thread. Use after replying to mark a thread as handled, " +
-        "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels.",
+        "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels. " +
+        "The new label can start a subsequence, which sends messages to the contact, and update a connected CRM.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         threadId: z.string().describe("Thread ID"),

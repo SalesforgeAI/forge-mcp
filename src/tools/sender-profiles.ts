@@ -93,11 +93,11 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
     "assign_sender_profiles_to_sequence",
     {
       ...changes("Assign sender profiles to sequence"),
-      description: "Assign sender profiles to a multichannel sequence",
+      description: "Set the sender profiles of a multichannel sequence. They replace the current ones: a profile left out is removed from the sequence. Use list_sequence_sender_profiles to get the current ones.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
-        senderProfileIds: z.array(z.number().int()).min(1).describe("Sender profile IDs (integers) to assign"),
+        senderProfileIds: z.array(z.number().int()).min(1).describe("IDs (integers) of every sender profile the sequence should have"),
       },
     },
     ({ workspaceId, sequenceId, senderProfileIds }) =>

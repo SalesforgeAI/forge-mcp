@@ -194,10 +194,10 @@ export function registerMailforgeDomainTools(server: McpServer, client: ApiClien
     "mailforge_purchase_domain_masking",
     {
       ...acts("Buy Mailforge domain masking"),
-      description: "Purchase domain masking for MailForge domains",
+      description: "Purchase domain masking for MailForge domains. Adds a paid add-on for each domain, also when purchaseMasking is false: the domain then forwards over SSL without masking.",
       inputSchema: {
         domainIds: z.array(z.string()).describe("Domain IDs"),
-        purchaseMasking: z.boolean().describe("Whether to purchase masking"),
+        purchaseMasking: z.boolean().describe("true masks the forwarding; false only forwards over SSL. Both are paid"),
         isYearly: z.boolean().optional().describe("Yearly billing"),
       },
     },

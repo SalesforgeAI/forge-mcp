@@ -99,7 +99,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
     {
       ...reads("Search Leadsforge leads", { openWorldHint: true }),
       description:
-        "Search for leads in LeadsForge. Returns lead previews only — emails/LinkedIn require a follow-up call to leadsforge_enrich_emails / leadsforge_enrich_linkedin with the returned person IDs. For pagination, pass the cursor from the previous response as `cursor` — when cursor is set, filters are ignored and the prior result is scrolled.",
+        "Search for leads in LeadsForge. Free up to a monthly number of calls, then 1 credit per call, pages included. Returns lead previews only — emails/LinkedIn require a follow-up call to leadsforge_enrich_emails / leadsforge_enrich_linkedin with the returned person IDs. For pagination, pass the cursor from the previous response as `cursor` — when cursor is set, filters are ignored and the prior result is scrolled.",
       inputSchema: z.strictObject({
         ...searchFilters,
         limit: z.number().optional().describe("Max results (1-2000)"),
@@ -118,7 +118,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
     "leadsforge_count_search_results",
     {
       ...reads("Count Leadsforge leads", { openWorldHint: true }),
-      description: "Count leads matching a filter set without returning them. Free. Same filters as leadsforge_search, no limit or cursor. Use it to size an audience before searching.",
+      description: "Count leads matching a filter set without returning them. Free up to a monthly number of calls, then 1 credit per call. Same filters as leadsforge_search, no limit or cursor. Use it to size an audience before searching.",
       inputSchema: z.strictObject(searchFilters),
     },
     (body) => handleTool(() => client.post("/search/count", body)),

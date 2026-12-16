@@ -99,7 +99,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
     "update_action_node",
     {
       ...changes("Update action node"),
-      description: "Update an existing action node's message content or delay. Delay is set via wait_in_minutes (integer minutes). To update message copy, pass variants with metadata containing subject and message.",
+      description: "Update an existing action node's message content or delay. Delay is set via wait_in_minutes (integer minutes). To update message copy, pass variants with metadata containing subject and message. variants replaces the whole list: a variant left out is deleted.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -114,7 +114,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
           }),
           exposureInPercentage: z.number().int().min(0).max(100).describe("Traffic percentage for this variant (all variants must sum to 100)"),
           isEnabled: z.boolean().optional().describe("Whether this variant is enabled"),
-        })).optional().describe("Message variants. Include id of existing variants. exposureInPercentage values must sum to 100."),
+        })).optional().describe("All the node's message variants, with the id of existing ones; any left out is deleted. exposureInPercentage values must sum to 100."),
         distributionStrategy: z.enum(["equal", "custom"]).optional().describe("How to distribute traffic across variants"),
       },
     },

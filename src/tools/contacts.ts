@@ -95,7 +95,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     {
       ...changes("Create contact"),
       description:
-        "Create a contact in a workspace. If a contact with the same email or LinkedIn URL already exists, it is updated (including customVars).",
+        "Create a contact in a workspace. If a contact with the same email or LinkedIn URL already exists, it is updated: the name, company and position are replaced, and a lastName, company or position left out is cleared. customVars and tags are added to the ones it has.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         ...contactFields,
@@ -110,7 +110,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     {
       ...changes("Update contact"),
       description:
-        "Update a contact matched by email or LinkedIn URL (upsert). Use customVars to set or overwrite custom variables as key-value pairs, same shape as create_contact.",
+        "Update a contact matched by email or LinkedIn URL, or create it when none matches. The name, company and position are replaced, and a lastName, company or position left out is cleared: read the contact first and send its current values too. customVars and tags are added to the ones it has; a customVars key it already has is overwritten.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         ...contactFields,
@@ -125,7 +125,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     {
       ...changes("Create contacts in bulk"),
       description:
-        "Create up to 100 contacts in a workspace at once. Existing contacts matched by email or LinkedIn URL are updated (including customVars).",
+        "Create up to 100 contacts in a workspace at once. Each contact needs at least one tag (tags or tagIds). Existing contacts matched by email or LinkedIn URL are updated as create_contact does, so a lastName, company or position left out is cleared.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         contacts: z.array(z.object(contactFields)).describe("Array of contacts (1-100)"),
@@ -140,7 +140,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     {
       ...changes("Update contacts in bulk"),
       description:
-        "Update up to 100 contacts at once (upsert by email or LinkedIn URL). Each contact can include customVars as key-value pairs, same shape as bulk_create_contacts.",
+        "Update up to 100 contacts at once, matched by email or LinkedIn URL, or create the ones that don't match. Each contact needs at least one tag (tags or tagIds). The name, company and position are replaced, and a lastName, company or position left out is cleared: read the contacts first and send their current values too. customVars and tags are added to the ones they have.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         contacts: z.array(z.object(contactFields)).describe("Array of contacts (1-100)"),
