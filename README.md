@@ -18,7 +18,7 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 **Mailforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, domain availability, auto-renewal, domain masking, forwarding
 
-**Calendio** (19 tools) - Personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
+**Calendio** (20 tools) - Workspaces, personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
 
 Only provide API keys for the products you use. Tools for unconfigured products won't appear.
 
@@ -26,11 +26,12 @@ Only provide API keys for the products you use. Tools for unconfigured products 
 
 ### Claude (connect with your Salesforge login)
 
-Add the connector with the URL `https://mcp.salesforge.ai/mcp` and click **Connect**. Claude opens a Salesforge page where you sign in and approve access; no API keys are needed. Claude can then use the Forge products your account uses. You can disconnect at any time in Salesforge under **Settings > Connected apps**.
+Add the connector with the URL `https://mcp.salesforge.ai/mcp` and click **Connect**. Claude opens a Salesforge page where you sign in and approve access; no API keys are needed. Claude can then use the Forge products your account uses. You can disconnect at any time in Salesforge under **Settings > API & MCP**.
 
 - Only account admins can connect.
-- A product shows up once you have opened it at least once; products added later appear within about an hour.
-- Connecting creates an API key named `Claude · …` in each connected product. Deleting that key in a product's settings removes the product from the connection.
+- A product can be connected once you have opened it at least once. To add one to an existing connection, connect again.
+- Connecting creates an API key for each product you pick. Those keys aren't listed in the products' settings; remove a product from the connection under **Connected apps**.
+- In Calendio, the connection works in every workspace you are an admin of.
 
 Claude Code can connect the same way:
 
@@ -216,7 +217,7 @@ src/
     ├── infraforge/       # domain, mailbox, credit tools
     ├── warmforge/        # workspace, mailbox, placement test tools
     ├── mailforge/        # workspace, domain, mailbox tools
-    └── calendio/         # lead link, meeting link, link group, webhook tools
+    └── calendio/         # workspace, lead link, meeting link, link group, webhook tools
 ```
 
 ## Self-Hosting
@@ -244,6 +245,7 @@ The product APIs default to production. A deployment for another environment, su
 | `INFRAFORGE_API_URL` | `https://api.infraforge.ai/public` |
 | `WARMFORGE_API_URL` | `https://api.warmforge.ai/public/v1` |
 | `MAILFORGE_API_URL` | `https://api.mailforge.ai/public` |
+| `CALENDIO_API_URL` | `https://api.calendio.ai/v1` |
 
 `buildspec.yml` builds the dev image from `develop`, and `buildspec-prod.yml` the production one from `main`.
 

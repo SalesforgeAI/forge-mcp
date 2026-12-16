@@ -23,5 +23,6 @@ export function buildProductClients(keys: ProductKeys, onUnauthorized?: (product
   if (keys.infraforge) clients.infraforge = new ApiClient(keys.infraforge, apiUrl("infraforge", "https://api.infraforge.ai/public"), "InfraForge", on("infraforge"));
   if (keys.warmforge) clients.warmforge = new ApiClient("Bearer " + keys.warmforge, apiUrl("warmforge", "https://api.warmforge.ai/public/v1"), "WarmForge", on("warmforge"));
   if (keys.mailforge) clients.mailforge = new ApiClient(keys.mailforge, apiUrl("mailforge", "https://api.mailforge.ai/public"), "MailForge", on("mailforge"));
+  if (keys.calendio) clients.calendio = new ApiClient("Bearer " + keys.calendio, apiUrl("calendio", "https://api.calendio.ai/v1"), "Calendio", on("calendio"));
   return clients;
 }

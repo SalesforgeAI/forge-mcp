@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiClient, ApiError } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
+import { inWorkspace, workspaceSchema } from "./workspaces.js";
 
 const leadSchema = z.strictObject({
   email: z
@@ -74,6 +75,7 @@ export async function createLeadLinks(
     try {
       results.push({ ok: true, leadLink: await createOne(lead) });
     } catch (error) {
+      if (index === 0 && isWorkspaceRefused(error)) throw error;
       failed(error instanceof Error ? error.message : String(error));
       // Calendio rejects a rate-limited request before running it, so the leads after it would only fail the same way.
       const wait = retryAfterMs(error);
@@ -99,11 +101,12 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
         "leadLink.url is the lead's personal booking link. Store it on the Salesforge contact as a custom variable (e.g. bulk_update_contacts with customVars booking_link) and use {{booking_link}} in sequence emails.",
       ].join(" "),
       inputSchema: z.strictObject({
+        workspaceId: workspaceSchema,
         meetingLinkId: idSchema.describe("Meeting link the leads book"),
         leads: z.array(leadSchema).min(1).max(100).describe("Leads to create links for (1-100)"),
       }),
     },
-    ({ meetingLinkId, leads }) => handleTool(() => createLeadLinks(client, meetingLinkId, leads)),
+    ({ workspaceId, meetingLinkId, leads }) => handleTool(() => createLeadLinks(inWorkspace(client, workspaceId), meetingLinkId, leads)),
   );
 
   server.registerTool(
@@ -116,6 +119,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
         "meetingStatus not-booked with order viewed-desc gives the leads who opened their link and did not book; viewCount shows how often each opened it.",
       ].join(" "),
       inputSchema: z.strictObject({
+        workspaceId: workspaceSchema,
         page: pageSchema,
         size: sizeSchema,
         search: z.string().optional().describe("Search the lead's name, email or company"),
@@ -133,9 +137,9 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
       }),
       annotations: { readOnlyHint: true },
     },
-    ({ page, size, search, meetingLinkId, meetingStatus, meetingOutcome, meetingTime, order }) =>
+    ({ workspaceId, page, size, search, meetingLinkId, meetingStatus, meetingOutcome, meetingTime, order }) =>
       handleTool(() =>
-        client.get(
+        inWorkspace(client, workspaceId).get(
           "/lead-links",
           buildQuery({ page, size, search, meetingLinkId, meetingStatus, meetingOutcome, meetingTime, order }),
         ),
@@ -146,19 +150,19 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
     "calendio_get_lead_link",
     {
       description: "Get a Calendio lead link by ID, with its current meeting",
-      inputSchema: z.strictObject({ id: idSchema.describe("Lead link ID") }),
+      inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: idSchema.describe("Lead link ID") }),
       annotations: { readOnlyHint: true },
     },
-    ({ id }) => handleTool(() => client.get(`/lead-links/${enc(id)}`)),
+    ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/lead-links/${enc(id)}`)),
   );
 
   server.registerTool(
     "calendio_delete_lead_link",
     {
       description: "Delete a Calendio lead link; its booking URL stops working",
-      inputSchema: z.strictObject({ id: idSchema.describe("Lead link ID") }),
+      inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: idSchema.describe("Lead link ID") }),
     },
-    ({ id }) => handleTool(() => client.delete(`/lead-links/${enc(id)}`)),
+    ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).delete(`/lead-links/${enc(id)}`)),
   );
 
   server.registerTool(
@@ -166,11 +170,12 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
     {
       description: "Set the outcome of a lead link's current meeting: held, no-show or unknown. pending undoes an outcome set by mistake.",
       inputSchema: z.strictObject({
+        workspaceId: workspaceSchema,
         id: idSchema.describe("Lead link ID"),
         outcome: z.enum(["pending", "held", "no-show", "unknown"]),
       }),
     },
-    ({ id, outcome }) => handleTool(() => client.put(`/lead-links/${enc(id)}/meeting/outcome`, { outcome })),
+    ({ workspaceId, id, outcome }) => handleTool(() => inWorkspace(client, workspaceId).put(`/lead-links/${enc(id)}/meeting/outcome`, { outcome })),
   );
 
   server.registerTool(
@@ -181,6 +186,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
         "It counts the lead links made between from and to, and what became of them since; leave both out to count every link.",
       ].join(" "),
       inputSchema: z.strictObject({
+        workspaceId: workspaceSchema,
         breakdown: z
           .enum(["total", "by-meeting-link", "by-host", "by-page"])
           .optional()
@@ -190,9 +196,14 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
       }),
       annotations: { readOnlyHint: true },
     },
-    ({ breakdown = "total", from, to }) =>
-      handleTool(() => client.get(`/analytics/lead-links/${breakdown}`, buildQuery({ from, to }))),
+    ({ workspaceId, breakdown = "total", from, to }) =>
+      handleTool(() => inWorkspace(client, workspaceId).get(`/analytics/lead-links/${breakdown}`, buildQuery({ from, to }))),
   );
+}
+
+/** Whether Calendio refused the choice of workspace, which every lead of the call shares. */
+function isWorkspaceRefused(error: unknown): boolean {
+  return error instanceof ApiError && /"_tag":\s*"workspace-(?:required|not-found)"/.test(error.body);
 }
 
 function retryAfterMs(error: unknown): number | undefined {

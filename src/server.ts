@@ -44,6 +44,7 @@ import { registerCalendioLeadLinkTools } from "./tools/calendio/lead-links.js";
 import { registerCalendioMeetingLinkTools } from "./tools/calendio/meeting-links.js";
 import { registerCalendioLinkGroupTools } from "./tools/calendio/link-groups.js";
 import { registerCalendioWebhookTools } from "./tools/calendio/webhooks.js";
+import { registerCalendioWorkspaceTools } from "./tools/calendio/workspaces.js";
 
 export interface ProductClients {
   salesforge?: SalesforgeClient;
@@ -126,6 +127,7 @@ export function createServer(clients: ProductClients): McpServer {
 
   if (clients.calendio) {
     const c = clients.calendio;
+    registerCalendioWorkspaceTools(server, c);
     registerCalendioLeadLinkTools(server, c);
     registerCalendioMeetingLinkTools(server, c);
     registerCalendioLinkGroupTools(server, c);

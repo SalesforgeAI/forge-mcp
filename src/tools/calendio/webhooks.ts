@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
+import { inWorkspace, workspaceSchema } from "./workspaces.js";
 
 const webhookId = idSchema.describe("Webhook endpoint ID");
 
@@ -11,10 +12,10 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
     "calendio_list_webhooks",
     {
       description: "List Calendio webhook endpoints (paginated)",
-      inputSchema: z.strictObject({ page: pageSchema, size: sizeSchema }),
+      inputSchema: z.strictObject({ workspaceId: workspaceSchema, page: pageSchema, size: sizeSchema }),
       annotations: { readOnlyHint: true },
     },
-    ({ page, size }) => handleTool(() => client.get("/webhook-endpoints", buildQuery({ page, size }))),
+    ({ workspaceId, page, size }) => handleTool(() => inWorkspace(client, workspaceId).get("/webhook-endpoints", buildQuery({ page, size }))),
   );
 
   server.registerTool(
@@ -22,6 +23,7 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
     {
       description: "Create a Calendio webhook endpoint. The response holds the signing secret, and Calendio never shows it again.",
       inputSchema: z.strictObject({
+        workspaceId: workspaceSchema,
         url: z.url({ protocol: /^https$/ }).describe("https:// URL that receives the events"),
         events: z
           .array(z.enum([
@@ -38,26 +40,26 @@ export function registerCalendioWebhookTools(server: McpServer, client: ApiClien
         description: z.string().optional(),
       }),
     },
-    ({ url, events, description }) =>
-      handleTool(() => client.post("/webhook-endpoints", { url, events, description })),
+    ({ workspaceId, url, events, description }) =>
+      handleTool(() => inWorkspace(client, workspaceId).post("/webhook-endpoints", { url, events, description })),
   );
 
   server.registerTool(
     "calendio_get_webhook",
     {
       description: "Get a Calendio webhook endpoint by ID",
-      inputSchema: z.strictObject({ id: webhookId }),
+      inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: webhookId }),
       annotations: { readOnlyHint: true },
     },
-    ({ id }) => handleTool(() => client.get(`/webhook-endpoints/${enc(id)}`)),
+    ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/webhook-endpoints/${enc(id)}`)),
   );
 
   server.registerTool(
     "calendio_delete_webhook",
     {
       description: "Delete a Calendio webhook endpoint",
-      inputSchema: z.strictObject({ id: webhookId }),
+      inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: webhookId }),
     },
-    ({ id }) => handleTool(() => client.delete(`/webhook-endpoints/${enc(id)}`)),
+    ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).delete(`/webhook-endpoints/${enc(id)}`)),
   );
 }

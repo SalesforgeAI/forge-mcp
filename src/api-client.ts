@@ -13,13 +13,12 @@ export class ApiError extends Error {
 
 /** The error a tool shows when a product rejects a managed key, instead of the product's raw 401 body. */
 export function revokedKeyMessage(product: string): string {
-  return `${product} no longer accepts this connection's API key; it may have been deleted in ${product} settings. ` +
-    "Reconnect the Salesforge connector to restore access.";
+  return `${product} no longer accepts this connection's API key. Reconnect the Salesforge connector to restore access.`;
 }
 
 /**
- * `onUnauthorized` is set for OAuth connections only: their key is a managed one, so a 401 means the user revoked
- * it in the product. Reports it and drops the body; the caller then throws with revokedKeyMessage.
+ * `onUnauthorized` is set for OAuth connections only: their key is a managed one, so a 401 means the product no
+ * longer has it. Reports it and drops the body; the caller then throws with revokedKeyMessage.
  */
 export function isRevokedKey(resp: Response, onUnauthorized?: () => void): boolean {
   if (resp.status !== 401 || !onUnauthorized) return false;
@@ -34,7 +33,13 @@ export class ApiClient {
     private baseUrl: string,
     private product: string,
     private onUnauthorized?: () => void,
+    private headers?: Record<string, string>,
   ) {}
+
+  /** The same client, sending these headers too. */
+  withHeaders(headers: Record<string, string>): ApiClient {
+    return new ApiClient(this.apiKey, this.baseUrl, this.product, this.onUnauthorized, { ...this.headers, ...headers });
+  }
 
   async get<T>(path: string, query?: Record<string, string | string[]>): Promise<T> {
     return this.request<T>("GET", path, query);
@@ -89,6 +94,7 @@ export class ApiClient {
       Authorization: this.apiKey,
       Accept: "application/json",
       "X-Source": "forge-mcp",
+      ...this.headers,
       ...extraHeaders,
     };
 

@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import express from "express";
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { createHttpApp } from "../src/app.js";
+import { SalesforgeClient } from "../src/client.js";
 import { createResourceServer } from "../src/oauth/resource-server.js";
 
 const SECRET = "resource-server-secret";
@@ -134,6 +135,46 @@ test("a token opens /mcp with only its grant's products; header keys still win",
   assert.ok(!headerTools.includes("mailforge_list_workspaces"), "header keys take precedence over a bearer token");
 });
 
+test("Calendio opens with its key header, with or without OAuth, and through a token", async (t) => {
+  for (const oauthOn of [true, false]) {
+    const { base } = await start(t, { oauthOn });
+    const tools = await listTools(base, { "X-Calendio-Key": "cal-key" });
+    assert.ok(tools.length > 0 && tools.every((name) => name.startsWith("calendio_")), `OAuth on: ${oauthOn}`);
+
+    const preflight = await fetch(`${base}/mcp`, { method: "OPTIONS" });
+    assert.match(preflight.headers.get("access-control-allow-headers")!, /\bX-Calendio-Key\b/);
+  }
+
+  const { base, issuer } = await start(t);
+  issuer.grants.set("grt_1", { mailforge: { key: "mf-key", keyId: "k-mf" }, calendio: { key: "cal-key", keyId: "k-cal" } });
+  const tools = await listTools(base, { Authorization: `Bearer ${await issuer.sign()}` });
+  assert.ok(tools.includes("mailforge_list_workspaces"));
+  assert.ok(tools.includes("calendio_list_workspaces"));
+});
+
+test("a Calendio workspace refusal is shown to the caller and never reported as a deleted key", async (t) => {
+  const { base, issuer } = await start(t);
+  issuer.grants.set("grt_1", { calendio: { key: "cal-key", keyId: "k-cal" } });
+  const token = await issuer.sign();
+
+  let refusal = { status: 400, _tag: "workspace-required" };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => new URL(input instanceof Request ? input.url : input).host === "api.calendio.ai"
+    ? Promise.resolve(new Response(JSON.stringify({ _tag: refusal._tag }), { status: refusal.status }))
+    : realFetch(input, init);
+  t.after(() => { globalThis.fetch = realFetch; });
+
+  const call = () => withClient(base, { Authorization: `Bearer ${token}` },
+    (client) => client.callTool({ name: "calendio_list_meeting_links", arguments: {} }));
+  for (refusal of [{ status: 400, _tag: "workspace-required" }, { status: 404, _tag: "workspace-not-found" }]) {
+    const result = await call();
+    assert.equal(result.isError, true);
+    assert.match(JSON.stringify(result.content), new RegExp(refusal._tag));
+  }
+  assert.equal(issuer.credentialCalls, 1, "the key stays cached");
+  assert.deepEqual(issuer.rejected, []);
+});
+
 test("tokens for another audience, from another issuer key, or for an ended grant get invalid_token", async (t) => {
   const { base, issuer } = await start(t);
   issuer.grants.set("grt_1", { salesforge: { key: "sf-key", keyId: "k-sf" } });
@@ -175,4 +216,16 @@ test("a product's 401 is reported to the issuer and the token's credentials are 
   const calls = issuer.credentialCalls;
   await listTools(base, { Authorization: `Bearer ${token}` });
   assert.equal(issuer.credentialCalls, calls + 1, "a rejected key drops the cached credentials");
+});
+
+test("Salesforge reports a 401 once for a managed key, and passes it through for a header key", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => new Response("unauthorized", { status: 401 }));
+  let reported = 0;
+
+  await assert.rejects(new SalesforgeClient("managed", () => { reported++; }).mcGet("/multichannel/workspaces"),
+    /no longer accepts this connection's API key/);
+  assert.equal(reported, 1);
+  await assert.rejects(new SalesforgeClient("header").coreGet("/workspaces"), /error 401: unauthorized/);
+  assert.equal(reported, 1);
+  assert.equal(fetchMock.mock.callCount(), 2, "a 401 is not retried");
 });
