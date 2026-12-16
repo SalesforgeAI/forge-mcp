@@ -254,7 +254,7 @@ The product APIs default to production. A deployment for another environment, su
 With `OAUTH_ENABLED=true` the server is an OAuth protected resource (RFC 9728) whose authorization server is auth-api at `https://auth.salesforge.ai` (MCP authorization spec 2025-11-25). Clients find it through the `401` challenge on `/mcp` and `/.well-known/oauth-protected-resource/mcp`, then register, sign in and get tokens there; this server has no OAuth endpoints and no database of its own.
 
 - **Tokens:** each request's access token is an RFC 9068 JWT, checked here against the issuer's JWKS: issuer, `aud` equal to this server's `/mcp` URL, expiry and type.
-- **Product access:** the server asks auth-api's internal credentials route for the API keys of the token's grant (one managed key per product the user connected), caches them for a minute, and uses them for that connection's tool calls. The access token is never sent to the products. A product's `401` on a managed key is reported back to auth-api, which stops handing that key out.
+- **Product access:** the server asks auth-api's internal credentials route for the API keys of the token's grant (one managed key per product the user connected), caches them for a minute, and uses them for that connection's tool calls. The access token is never sent to the products. A product's `401` on a managed key is reported back to auth-api, which stops handing that key out. A call to a tool of a product outside the grant says the product isn't connected, since apps keep their old tool list after a product is disconnected.
 - **Header keys:** `X-*-Key` headers win whenever present, so API-key clients and self-hosted servers work as before.
 
 | Variable | Purpose |

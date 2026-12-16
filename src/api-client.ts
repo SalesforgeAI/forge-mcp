@@ -13,7 +13,7 @@ export class ApiError extends Error {
 
 /** The error a tool shows when a product rejects a managed key, instead of the product's raw 401 body. */
 export function revokedKeyMessage(product: string): string {
-  return `${product} no longer accepts this connection's API key. Reconnect the Salesforge connector to restore access.`;
+  return `${product} no longer accepts this connection's API key. Connect this app to your Forge account again to restore access.`;
 }
 
 /**

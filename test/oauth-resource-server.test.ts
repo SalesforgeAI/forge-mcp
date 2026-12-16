@@ -4,11 +4,15 @@ import type { AddressInfo } from "node:net";
 import test, { type TestContext } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import express from "express";
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { createHttpApp } from "../src/app.js";
 import { SalesforgeClient } from "../src/client.js";
 import { createResourceServer } from "../src/oauth/resource-server.js";
+import { buildProductClients } from "../src/product-clients.js";
+import { PRODUCTS, toolProduct } from "../src/products.js";
+import { createServer } from "../src/server.js";
 
 const SECRET = "resource-server-secret";
 
@@ -134,6 +138,39 @@ test("a token opens /mcp with only its grant's products; header keys still win",
   const headerTools = await listTools(base, { "X-Primeforge-Key": "pf-key", Authorization: `Bearer ${token}` });
   assert.ok(headerTools.some((name) => name.startsWith("primeforge_")));
   assert.ok(!headerTools.includes("mailforge_list_workspaces"), "header keys take precedence over a bearer token");
+});
+
+test("every tool's name says which product it belongs to", async () => {
+  for (const product of PRODUCTS) {
+    const server = createServer(buildProductClients({ [product]: "key" }));
+    const client = new Client({ name: "test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    const { tools } = await client.listTools();
+    await client.close();
+    assert.ok(tools.length > 0);
+    assert.deepEqual(tools.filter((tool) => toolProduct(tool.name) !== product).map((tool) => tool.name), [], product);
+  }
+  for (const name of ["__proto__", "constructor", ""]) assert.equal(toolProduct(name), undefined);
+});
+
+test("a tool of a disconnected product says so instead of not found, and stays out of the tool list", async (t) => {
+  const { base, issuer } = await start(t);
+  issuer.grants.set("grt_1", { mailforge: { key: "mf-key", keyId: "k-mf" } });
+  const token = { Authorization: `Bearer ${await issuer.sign()}` };
+  const call = (headers: Record<string, string>, name: string) => withClient(base, headers, async (client) => {
+    const result = await client.callTool({ name, arguments: { workspaceId: "w1" } });
+    assert.equal(result.isError, true);
+    return JSON.stringify(result.content);
+  });
+
+  assert.match(await call(token, "calendio_list_meeting_links"), /Calendio isn't connected to this app\. .* choose Calendio\./);
+  assert.match(await call(token, "list_sequences"), /Salesforge isn't connected to this app/);
+  assert.match(await call(token, "mailforge_no_such_tool"), /mailforge_no_such_tool not found/);
+  assert.match(await call(token, "__proto__"), /__proto__ (not found|disabled)/);
+  assert.match(await call({ "X-Mailforge-Key": "mf-key" }, "calendio_list_meeting_links"), /calendio_list_meeting_links not found/,
+    "a header-key client chose its products itself");
+  assert.ok((await listTools(base, token)).every((name) => name.startsWith("mailforge_")));
 });
 
 test("Calendio opens with its key header, with or without OAuth, and through a token", async (t) => {

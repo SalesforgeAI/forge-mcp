@@ -1,13 +1,13 @@
 import express, { type ErrorRequestHandler, type Request, type Response } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { createServer, ProductClients } from "./server.js";
+import { createServer, ProductClients, registerDisconnectedTools } from "./server.js";
 import { errorFields, log, requestLogging } from "./logging.js";
 import { InvalidTokenError, type ResourceServer } from "./oauth/resource-server.js";
 import { buildProductClients } from "./product-clients.js";
-import { PRODUCTS } from "./products.js";
+import { PRODUCTS, productName } from "./products.js";
 
 const CORS_ALLOW_HEADERS = ["Content-Type", "Authorization", "Mcp-Session-Id", "mcp-protocol-version",
-  ...PRODUCTS.map((product) => `X-${product[0].toUpperCase()}${product.slice(1)}-Key`)].join(", ");
+  ...PRODUCTS.map((product) => `X-${productName(product)}-Key`)].join(", ");
 
 /** The token from an `Authorization: Bearer ...` header, if that is what was sent. */
 function bearerToken(header: string | undefined): string | undefined {
@@ -55,11 +55,11 @@ export function createHttpApp(oauth?: ResourceServer): express.Express {
    * send an Authorization header. Otherwise a bearer token takes the OAuth path and uses the managed keys the
    * issuer holds for its grant. Responds and returns undefined when the request can't be authenticated.
    */
-  async function resolveClients(req: Request, res: Response): Promise<ProductClients | undefined> {
+  async function resolveClients(req: Request, res: Response): Promise<{ clients: ProductClients; viaOAuth: boolean } | undefined> {
     const headerClients = buildProductClients(Object.fromEntries(
       PRODUCTS.map((product) => [product, req.headers[`x-${product}-key`] as string | undefined]),
     ));
-    if (Object.keys(headerClients).length > 0) return headerClients;
+    if (Object.keys(headerClients).length > 0) return { clients: headerClients, viaOAuth: false };
 
     const token = bearerToken(req.headers.authorization);
     if (oauth && token) {
@@ -70,7 +70,7 @@ export function createHttpApp(oauth?: ResourceServer): express.Express {
         const clients = buildProductClients(plaintext, (product) => {
           void server.reportRejected(token, product, credentials[product]!);
         });
-        if (Object.keys(clients).length > 0) return clients;
+        if (Object.keys(clients).length > 0) return { clients, viaOAuth: true };
         unauthorized(res, "This connection no longer has access to any product; reconnect to restore it", "invalid_token");
         return undefined;
       } catch (error) {
@@ -87,15 +87,16 @@ export function createHttpApp(oauth?: ResourceServer): express.Express {
   }
 
   app.all("/mcp", async (req, res) => {
-    let clients: ProductClients | undefined;
+    let resolved: Awaited<ReturnType<typeof resolveClients>>;
     try {
-      clients = await resolveClients(req, res);
+      resolved = await resolveClients(req, res);
     } catch (error) {
       log("error", "mcp.auth.failed", errorFields(error));
       res.status(503).json({ jsonrpc: "2.0", error: { code: -32603, message: "Authorization is temporarily unavailable" }, id: null });
       return;
     }
-    if (!clients) return;
+    if (!resolved) return;
+    const { clients, viaOAuth } = resolved;
 
     let stage = "create_server";
     const started = performance.now();
@@ -128,6 +129,7 @@ export function createHttpApp(oauth?: ResourceServer): express.Express {
     try {
       if (res.destroyed) return;
       server = createServer(clients);
+      if (viaOAuth) registerDisconnectedTools(server, clients, req.body);
       log("debug", "mcp.server.created", { durationMs: Math.round(performance.now() - started), products: Object.keys(clients) });
       transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
 
