@@ -25,7 +25,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
         ...lookalikeFilters,
         page: z.number().optional().describe("Page number (min 1; defaults to 1 — server rejects omission)"),
         pageSize: z.number().optional().describe("Page size (1-100; defaults to 25)"),
-        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>

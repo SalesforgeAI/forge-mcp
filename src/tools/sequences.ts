@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
 import { reads, adds, changes, acts } from "./annotations.js";
+import { anyObject, listedAs } from "./listing.js";
 
 const sequenceLeadSequenceId = z.string().regex(/^[0-9]+$/)
   .refine((value) => Number(value) >= 1 && Number(value) <= 2147483647, "Sequence ID must be between 1 and 2147483647")
@@ -13,6 +14,18 @@ const scheduleDay = z.strictObject({
   from: z.number().int().min(0).max(23),
   to: z.number().int().min(0).max(23),
 });
+
+const weekSchedule = z.strictObject({
+  monday: scheduleDay.optional(),
+  tuesday: scheduleDay.optional(),
+  wednesday: scheduleDay.optional(),
+  thursday: scheduleDay.optional(),
+  friday: scheduleDay.optional(),
+  saturday: scheduleDay.optional(),
+  sunday: scheduleDay.optional(),
+});
+
+const weekScheduleNote = "Sending hours (0-23) per day, monday to sunday, e.g. { monday: { enabled: true, from: 9, to: 17 } }";
 
 const sequenceStepVariant = z.strictObject({
   metadata: z.strictObject({
@@ -68,6 +81,13 @@ const sequenceStep = z.strictObject({
   },
 });
 
+/** A step as the tool list shows it, where the steps in its branches would nest without end. */
+const listedStep = sequenceStep.extend({
+  variants: z.array(anyObject).optional().describe("Message variants (action steps only), each { metadata: { name?, subject? (send_email only), message? }, exposureInPercentage: 0-100, isEnabled: true or false }. The percentages of enabled variants must sum to 100"),
+  metadata: anyObject.optional().describe("Condition configuration (condition steps only): { allowedValidationStatuses: [...] } for check_email_validation_status"),
+  branches: anyObject.optional().describe("Condition steps only: steps per branch keyed by branch name, e.g. { \"yes\": [...], \"no\": [...] }, with the same fields as this step. A missing or empty branch ends the sequence on that path"),
+});
+
 function seqPath(workspaceId: string, sequenceId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sequences`;
   return sequenceId ? `${base}/${enc(sequenceId)}` : base;
@@ -111,7 +131,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
         openedEmailsOnly: z.boolean().optional().describe("Only leads with recorded email opens"),
         inSubsequence: z.boolean().optional().describe("Only leads moved to a subsequence"),
         leadIds: z.array(z.string().min(1).regex(/^[^,]+$/)).min(1).optional().describe("Filter by lead IDs; use a single ID to look up one lead"),
-        sortBy: z.enum(["recently_contacted", "least_recently_contacted", "recently_updated", "recently_added", "oldest_added"]).default("recently_updated").describe("Sort by enrollment update time (recently_updated), enrollment creation time (recently_added/oldest_added), or contact activity (recently_contacted/least_recently_contacted). Also selects the timestamp used by from and to. Defaults to recently_updated"),
+        sortBy: z.enum(["recently_contacted", "least_recently_contacted", "recently_updated", "recently_added", "oldest_added"]).default("recently_updated").describe("By enrollment update (recently_updated, the default), enrollment creation (recently_added, oldest_added) or contact activity (recently_contacted, least_recently_contacted). from and to apply to the same time"),
         sortOrder: z.enum(["asc", "desc"]).optional().describe("Sort direction; defaults to desc. least_recently_contacted and oldest_added always use asc"),
         from: z.iso.date().optional().describe("Inclusive UTC start date (YYYY-MM-DD); requires to"),
         to: z.iso.date().optional().describe("Inclusive UTC end date (YYYY-MM-DD); requires from"),
@@ -153,7 +173,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
     "create_sequence_with_steps",
     {
       ...adds("Create sequence with steps"),
-      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request, instead of create_sequence plus one create_action_node/create_condition_node call per step. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically.",
+      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         name: z.string().min(1).describe("Sequence name"),
@@ -161,16 +181,9 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
         timezone: z.string().min(1).describe("IANA timezone (e.g. America/New_York)"),
         kind: z.enum(["primary", "subsequence"]).optional().describe("Sequence kind (default primary)"),
         settings: sequenceSettings.optional().describe("Sequence settings, same fields as update_sequence_settings"),
-        schedule: z.strictObject({
-          monday: scheduleDay.optional(),
-          tuesday: scheduleDay.optional(),
-          wednesday: scheduleDay.optional(),
-          thursday: scheduleDay.optional(),
-          friday: scheduleDay.optional(),
-          saturday: scheduleDay.optional(),
-          sunday: scheduleDay.optional(),
-        }).optional().describe("Sending schedule per day of week (from/to are hours 0-23). Days left out are disabled; omit schedule entirely for the default Monday-Friday 8-18"),
-        steps: z.array(sequenceStep).min(1).describe("Steps that run one after another from the start of the sequence"),
+        schedule: listedAs(anyObject, weekSchedule).optional()
+          .describe(`${weekScheduleNote}. Days left out are disabled; omit schedule entirely for the default Monday-Friday 8-18`),
+        steps: listedAs(z.array(listedStep).min(1), z.array(sequenceStep)).describe("Steps that run one after another from the start of the sequence"),
       },
     },
     ({ workspaceId, ...body }) =>
@@ -274,15 +287,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
         timezone: z.string().describe("IANA timezone string (e.g. 'America/New_York', 'Asia/Kolkata')"),
-        schedule: z.object({
-          monday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          tuesday:   z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          wednesday: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          thursday:  z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          friday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          saturday:  z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          sunday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-        }).describe("Schedule per day of week"),
+        schedule: listedAs(anyObject, weekSchedule).describe(weekScheduleNote),
       },
     },
     ({ workspaceId, sequenceId, timezone, schedule }) =>

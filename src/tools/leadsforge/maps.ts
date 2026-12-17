@@ -17,9 +17,9 @@ export function registerLeadsforgeMapsTools(server: McpServer, client: ApiClient
         radiusKm: z.number().describe("Search radius in km (up to 500)"),
         limit: z.number().describe("How many businesses to collect (1-5000)"),
         language: z.string().optional().describe("Language code for the results, e.g. 'en'"),
-        webhookURL: z.string().optional().describe("Webhook URL for completion notification"),
+        webhookURL: z.string().optional().describe("URL to notify when the job is done"),
         clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
-        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>
@@ -84,9 +84,9 @@ export function registerLeadsforgeMapsTools(server: McpServer, client: ApiClient
         maxResults: z.number().describe("Owners to look for per business (1-8)"),
         wantEmail: z.boolean().optional().describe("Look for emails"),
         wantPhone: z.boolean().optional().describe("Look for phone numbers"),
-        webhookURL: z.string().optional().describe("Webhook URL for completion notification"),
+        webhookURL: z.string().optional().describe("URL to notify when the job is done"),
         clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
-        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>

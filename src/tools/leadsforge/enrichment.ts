@@ -26,10 +26,10 @@ const syncEnrichmentInput = {
 const enrichmentInput = {
   personIDs: z.array(z.string()).optional().describe("Person IDs from a prior leadsforge_search (max 500). Provide either this OR `people`."),
   people: z.array(personInput).optional().describe("People to enrich without a prior search (max 500). companyDomain beats company. externalID is echoed back on the result. Provide either this OR `personIDs`."),
-  webhookURL: z.string().optional().describe("Webhook URL for completion notification"),
+  webhookURL: z.string().optional().describe("URL to notify when the job is done"),
   clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
   saveToList: z.boolean().optional().describe("Also save the enriched people into a LeadsForge list"),
-  idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+  idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
 };
 
 const enrichmentSchema = z.strictObject(enrichmentInput);

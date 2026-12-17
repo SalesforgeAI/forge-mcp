@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
 import { adds, changes, acts } from "./annotations.js";
+import { undescribed } from "./listing.js";
 
 function enrollPath(workspaceId: string, sequenceId: string) {
   return `/multichannel/workspaces/${enc(workspaceId)}/sequences/${enc(sequenceId)}/enrollments`;
@@ -13,16 +14,16 @@ const enrollmentFiltersSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Contact IDs to include. Intersected with validationRunId when both are provided."),
-  notInLeadIds: z.array(z.string()).optional().describe("Contact IDs to exclude."),
-  tagIds: z.array(z.string()).optional().describe("Tag IDs to include."),
-  notInTagIds: z.array(z.string()).optional().describe("Tag IDs to exclude."),
+  notInLeadIds: z.array(z.string()).optional(),
+  tagIds: z.array(z.string()).optional(),
+  notInTagIds: z.array(z.string()).optional(),
   esps: z.array(z.string()).optional().describe("Email service providers to include."),
-  notInESPs: z.array(z.string()).optional().describe("Email service providers to exclude."),
+  notInESPs: z.array(z.string()).optional(),
   customVars: z.array(z.string()).optional().describe("Custom variable values to include."),
-  notInCustomVars: z.array(z.string()).optional().describe("Custom variable values to exclude."),
-  customVarIds: z.array(z.string()).optional().describe("Custom variable IDs to include."),
-  notInCustomVarIds: z.array(z.string()).optional().describe("Custom variable IDs to exclude."),
-  searchQuery: z.string().optional().describe("Contact search query."),
+  notInCustomVars: z.array(z.string()).optional(),
+  customVarIds: z.array(z.string()).optional(),
+  notInCustomVarIds: z.array(z.string()).optional(),
+  searchQuery: z.string().optional(),
   validationRunId: z
     .string()
     .optional()
@@ -49,13 +50,13 @@ const enrollmentFiltersSchema = z.object({
     .describe(
       "Email validation statuses to include, as validationRunId recorded them; legacy runs use the current Salesforge status. Omitted or empty includes every status, unvalidated too.",
     ),
-  excludeContacted: z.boolean().optional().describe("Whether to exclude contacts that have already been contacted."),
-  hasEmail: z.boolean().optional().describe("Whether to require an email address."),
-  hasValidLinkedIn: z.boolean().optional().describe("Whether to require a valid LinkedIn URL."),
+  excludeContacted: z.boolean().optional(),
+  hasEmail: z.boolean().optional(),
+  hasValidLinkedIn: z.boolean().optional(),
 });
 
 const targetSequenceIdDescription =
-  "Sequence to enroll contacts into. Its status is not returned: enrollment into a draft sequence can succeed, but outreach starts only after the sequence is launched.";
+  "Sequence to enroll contacts into. In a draft sequence, outreach starts only after it is launched.";
 
 const moveSourceSequenceIdsDescription =
   "Sequence IDs to move contacts from. A contact is skipped entirely unless all of its required source sequences are included.";
@@ -99,7 +100,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe("Sequence ID."),
-        filters: enrollmentFiltersSchema.describe("Contact filters."),
+        filters: z.object(undescribed(enrollmentFiltersSchema.shape)).describe("Contact filters, explained in preflight_enrollments."),
         limit: z.number().int().positive().optional().describe("Maximum number of contacts to enroll."),
       },
     },
@@ -121,7 +122,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
         sequenceId: z.string().describe(targetSequenceIdDescription),
         filters: enrollmentFiltersSchema
           .optional()
-          .describe("Contact filters. At least one filter or a limit is required."),
+          .describe("Contact filters, where the notIn ones leave contacts out. At least one filter or a limit is required."),
         limit: z
           .number()
           .int()
@@ -198,7 +199,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe("Sequence ID."),
-        filters: enrollmentFiltersSchema.describe("Contact filters."),
+        filters: z.object(undescribed(enrollmentFiltersSchema.shape)).describe("Contact filters, explained in preflight_enrollments."),
         limit: z.number().int().positive().optional().describe("Maximum number of contacts to remove."),
       },
     },

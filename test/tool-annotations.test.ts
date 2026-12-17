@@ -61,5 +61,5 @@ test("the tool list leaves out what the SDK repeats for every tool", () => {
   assert.deepEqual(breaking((tool) => !("execution" in tool) && !("$schema" in tool.inputSchema)), []);
   const { workspaceId, fromDate } = tools.find(({ name }) => name === "get_email_analytics")!.inputSchema.properties as Record<string, object>;
   assert.deepEqual(workspaceId, { type: "string", minLength: 1, description: "Workspace ID" });
-  assert.deepEqual(fromDate, { type: "string", format: "date", description: "First day of the range, inclusive (YYYY-MM-DD)" });
+  assert.deepEqual(fromDate, { type: "string", format: "date", description: "First day, inclusive (YYYY-MM-DD)" });
 });

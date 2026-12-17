@@ -19,7 +19,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
     {
       ...adds("Create subsequence"),
       description:
-        "Create a subsequence and attach it to a parent sequence. Subsequences are follow-up flows triggered when a contact receives a Primebox label after replying to the parent sequence. This creates the subsequence, assigns it to the parent, and adds a label trigger in one step. After creation, add action nodes (create_action_node) and configure sender profiles before launching.",
+        "Create a subsequence, a follow-up flow that starts when a contact gets a Primebox label after replying to the parent sequence, and attach it to its parent with that label as the trigger. Then add action nodes (create_action_node) and sender profiles before launching.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         parentSequenceId: z.string().describe("Parent sequence ID to attach this subsequence to"),

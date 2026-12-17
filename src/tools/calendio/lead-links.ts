@@ -5,6 +5,7 @@ import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
 import { reads, changes, acts } from "../annotations.js";
+import { anyObject, listedAs } from "../listing.js";
 
 const leadSchema = z.strictObject({
   email: z
@@ -15,21 +16,20 @@ const leadSchema = z.strictObject({
     .string()
     .optional()
     .describe("Lead's WhatsApp number with its country code, e.g. +48600700800, for the meeting reminder"),
-  lead: z
-    .strictObject({
-      first_name: z.string().optional(),
-      last_name: z.string().optional(),
-      company: z.string().optional(),
-      company_logo: z.string().optional().describe("https:// URL"),
-      job_title: z.string().optional(),
-      industry: z.string().optional(),
-    })
+  lead: listedAs(anyObject, z.strictObject({
+    first_name: z.string().optional(),
+    last_name: z.string().optional(),
+    company: z.string().optional(),
+    company_logo: z.string().optional(),
+    job_title: z.string().optional(),
+    industry: z.string().optional(),
+  }))
     .optional()
-    .describe("Fills the booking page's {{first_name}}, {{company}}… variables"),
+    .describe("Fills the booking page's variables: { first_name?, last_name?, company?, company_logo? (https:// URL), job_title?, industry? }"),
   externalLeadId: z
     .string()
     .optional()
-    .describe("Your id for the lead. For a Salesforge contact use sf:lead:<contact id>"),
+    .describe("Your id for the lead. For a Salesforge contact it has to be sf:lead:<contact id>, or Salesforge ignores its meetings"),
   context: z.record(z.string(), z.unknown()).optional().describe("Your own JSON data, up to 4 KB, sent back on webhooks"),
   linkedinUrl: z.string().optional().describe("Lead's LinkedIn profile, e.g. https://linkedin.com/in/anna"),
   personalize: z
@@ -96,8 +96,7 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
       description: [
         "Create a personal Calendio booking link for each lead on one meeting link (get meetingLinkId from calendio_list_meeting_links).",
         "An email already linked to that meeting link gets its existing link back, updated with the details sent now. A lead without an email gets a new link on every call, so never repeat one that succeeded.",
-        "For a lead from Salesforge, set externalLeadId to sf:lead:<Salesforge contact id>; Salesforge only acts on meeting events with that prefix.",
-        "personalize writes the lead an AI booking page from their linkedinUrl for 1 AI credit each; ask the user before using it on many leads.",
+        "personalize costs 1 AI credit per lead; ask the user before using it on many.",
         "Returns { results } in the order of leads, each { ok: true, leadLink } or { ok: false, index, email, error }; one failure doesn't stop the rest.",
         "Leads not attempted because of Calendio's rate limit come back ok: false; wait as their error says, then send only those again.",
         "leadLink.url is the lead's personal booking link. Store it on the Salesforge contact as a custom variable (e.g. bulk_update_contacts with customVars booking_link, sending the contact's current name, company and position too) and use {{booking_link}} in sequence emails.",

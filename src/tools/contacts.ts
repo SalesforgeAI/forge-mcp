@@ -45,7 +45,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     "list_contacts",
     {
       ...reads("List contacts"),
-      description: "List contacts in a workspace using cursor pagination. Omit cursor for the first page; pass nextCursor from the response with the same workspace and filters for the next page. Stop when hasMore is false (nextCursor is absent). Responses contain data, limit, hasMore and nextCursor, without a total count. Use count_contacts only when a total is needed.",
+      description: "List contacts in a workspace. Paginated: while hasMore is true, call again with the same filters and nextCursor as cursor. Returns no total; use count_contacts only when one is needed.",
       inputSchema: {
         ...contactFilters.shape,
         limit: z.number().int().min(1).max(1000).optional().describe("Max results per page (1-1000, default 10)"),
@@ -64,7 +64,7 @@ export function registerContactTools(server: McpServer, client: SalesforgeClient
     "count_contacts",
     {
       ...reads("Count contacts"),
-      description: "Get the exact total number of active contacts matching the same filters as list_contacts. Returns { total }. Call only when a total is needed; counts can be expensive and are not required for cursor pagination. Does not accept cursor, limit or offset.",
+      description: "Get the exact number of active contacts that match the list_contacts filters, as { total }. Counts can be expensive, so call it only when a total is needed, not to paginate.",
       inputSchema: contactFilters.shape,
     },
     (filters) => handleTool(() => client.coreGet(

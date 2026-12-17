@@ -50,5 +50,5 @@ export const optionalWorkspaceIdSchema = z
   .string()
   .optional()
   .describe(
-    "Warmforge workspace ID. Required for account-wide API keys. Omit for legacy workspace-scoped keys.",
+    "Required for account-wide API keys. Omit for legacy workspace-scoped keys.",
   );

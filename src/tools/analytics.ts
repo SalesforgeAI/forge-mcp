@@ -20,15 +20,15 @@ const leadStatuses = [
 /** Longest range, both ends included, of the email, LinkedIn and sales funnel analytics. */
 const MAX_METRICS_RANGE_DAYS = 31;
 
-const trackingNote = "For one sequence, open and click fields are 0 when the sequence does not track them. Workspace totals are not zeroed.";
-const pagingNote = "Paginated: while hasMore is true, call again with the same arguments and nextCursor as cursor. If toDate was omitted, later pages keep the first page's toDate.";
+const trackingNote = "For a single sequence that doesn't track opens or clicks, those fields are 0.";
+const pagingNote = "Paginated: while hasMore is true, call again with the same arguments and nextCursor as cursor.";
 
 const workspaceId = z.string().min(1).describe("Workspace ID");
 const sequenceId = z.number().int().positive().describe("Multichannel sequence ID");
-const scopedSequenceId = sequenceId.optional().describe("Multichannel sequence ID. Omit it to sum every sequence in the workspace");
-const fromDate = z.iso.date().describe("First day of the range, inclusive (YYYY-MM-DD)");
-const toDate = z.iso.date().optional().describe(`Last day of the range, inclusive (YYYY-MM-DD). Defaults to today in timezone. The range can span at most ${MAX_METRICS_RANGE_DAYS} days, both ends included`);
-const timezone = z.string().min(1).optional().describe("IANA time zone name, for example America/New_York, that sets the start and end of each day (default UTC)");
+const scopedSequenceId = sequenceId.optional().describe("Multichannel sequence ID. Omit it for the whole workspace");
+const fromDate = z.iso.date().describe("First day, inclusive (YYYY-MM-DD)");
+const toDate = z.iso.date().optional().describe(`Last day, inclusive (YYYY-MM-DD). Defaults to today in timezone. At most ${MAX_METRICS_RANGE_DAYS} days in all`);
+const timezone = z.string().min(1).optional().describe("IANA time zone the days are in, e.g. America/New_York (default UTC)");
 const cursor = z.string().min(1).optional().describe("nextCursor from the previous response. Omit for the first page");
 
 /** An optional filter of 1-100 unique IDs. */
@@ -80,10 +80,10 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
       ...reads("List sent messages"),
       description: [
         "List sent emails and LinkedIn messages for 1-10 multichannel sequences within a date window of at most 30 days.",
-        "Each message includes the contact, sender, subject, content, sentAt, and engagement: firstOpenedAt, openCount, clickCount, repliedAt, positiveReply, and bouncedAt. Optional fields are omitted when they do not apply. Open and click counts are always 0 for LinkedIn.",
+        "Each message includes the contact, sender, subject, content, sentAt, and engagement: firstOpenedAt, openCount, clickCount, repliedAt, positiveReply, and bouncedAt. Open and click counts are always 0 for LinkedIn.",
         "Results are ordered by send time, oldest first unless order is desc. Paginated: while hasMore is true, call again with the same arguments and nextCursor as cursor. No total count is returned.",
         "engagement=opened, bounced and clicked apply to email only. engagement=replied excludes out-of-office email replies. Setting messageType returns LinkedIn messages only.",
-        "Messages sent before the sequence_id column was populated can be missing from results.",
+        "Some older messages can be missing.",
       ].join(" "),
       inputSchema: z.strictObject({
         workspaceId: z.string().min(1).describe("Workspace ID"),
@@ -91,8 +91,8 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
           .refine((ids) => new Set(ids).size === ids.length, "sequenceIds must be unique")
           .describe("Numeric multichannel sequence IDs, 1-10 unique values"),
         fromDate: z.iso.date().describe("Start date, inclusive (YYYY-MM-DD)"),
-        toDate: z.iso.date().describe("End date, inclusive (YYYY-MM-DD). The window from fromDate to toDate can span at most 30 days; a single day is valid"),
-        timezone: z.string().min(1).optional().describe("IANA time zone name, for example America/New_York, used to turn the dates into midnight-to-midnight bounds (default UTC)"),
+        toDate: z.iso.date().describe("End date, inclusive (YYYY-MM-DD). Can be the same day as fromDate"),
+        timezone: z.string().min(1).optional().describe("IANA time zone the dates are in, e.g. America/New_York (default UTC)"),
         channel: z.enum(["email", "linkedin"]).optional().describe("Only this channel (default: both)"),
         engagement: z.enum(["replied", "opened", "bounced", "clicked"]).optional().describe("Only messages with this engagement. opened, bounced and clicked apply to email only"),
         leadIds: z.array(z.string().min(1)).min(1).max(50)
@@ -102,7 +102,7 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
         leadStatus: z.enum(leadStatuses).optional().describe("Only leads with this status in the sequence"),
         senderProfileId: z.number().int().positive().optional().describe("Only messages sent from this sender profile"),
         order: z.enum(["asc", "desc"]).optional().describe("Sort by send time: asc is oldest first (default), desc is newest first"),
-        cursor: z.string().min(1).optional().describe("nextCursor from the previous response. Valid only in the same workspace and with the same filters and order. Omit for the first page"),
+        cursor: z.string().min(1).optional().describe("nextCursor from the previous response. Omit for the first page"),
         limit: z.number().int().min(1).max(100).optional().describe("Messages per page (default 50, maximum 100)"),
       }).superRefine(({ fromDate, toDate }, ctx) => {
         if (fromDate > toDate) {
@@ -236,8 +236,8 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
       ].join(" "),
       inputSchema: z.strictObject({
         workspaceId, sequenceId: scopedSequenceId, timezone,
-        fromDate: fromDate.optional().describe("First day of the range, inclusive (YYYY-MM-DD). Required without sequenceId. With sequenceId, omit it and toDate for lifetime totals"),
-        toDate: toDate.describe(`Last day of the range, inclusive (YYYY-MM-DD). Requires fromDate. Defaults to today in timezone. The range can span at most ${MAX_METRICS_RANGE_DAYS} days, both ends included`),
+        fromDate: fromDate.optional().describe("First day, inclusive (YYYY-MM-DD). Required without sequenceId. With sequenceId, omit it and toDate for lifetime totals"),
+        toDate: toDate.describe(`Last day, inclusive (YYYY-MM-DD). Requires fromDate. Defaults to today in timezone. At most ${MAX_METRICS_RANGE_DAYS} days in all`),
       }).superRefine((args, ctx) => {
         if (!args.fromDate && args.toDate) {
           ctx.addIssue({ code: "custom", message: "toDate requires fromDate. Omit both for lifetime totals", path: ["fromDate"] });
