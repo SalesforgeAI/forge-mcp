@@ -64,6 +64,7 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["list_primebox_threads", { isUnread: true }, "GET", `${core}/threads?isUnread=true`],
     ["update_thread", { threadId: "t/1", isUnread: false }, "PATCH", `${core}/threads/t%2F1`, { isUnread: false }],
     ["update_thread", { threadId: "t1", labelId: null }, "PATCH", `${core}/threads/t1`, { labelId: null }],
+    ["update_thread_label", { threadId: "t/1", labelId: "lbl1" }, "PATCH", `${core}/threads/t%2F1`, { labelId: "lbl1" }],
     ["delete_thread", { threadId: "t/1" }, "DELETE", `${core}/threads/t%2F1`, undefined, 204],
     ["forward_email", { mailboxId: "m/1", emailId: "e/1", to: ["a@example.com"], cc: ["b@example.com"], bcc: ["c@example.com"], body: "<p>FYI</p>" }, "POST", `${core}/mailboxes/m%2F1/emails/e%2F1/forward`, { tos: ["a@example.com"], ccs: ["b@example.com"], bccs: ["c@example.com"], content: "<p>FYI</p>" }, 202, { status: "accepted", message: "Forward queued for sending" }],
   ];

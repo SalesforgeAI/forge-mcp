@@ -125,7 +125,7 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
       description:
         "Update the label (sentiment/status) of a thread. Use after replying to mark a thread as handled, " +
         "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels. " +
-        "update_thread can also remove a label or change read state.",
+        "Returns the updated thread. update_thread can also remove a label or change read state.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         threadId: z.string().describe("Thread ID"),
@@ -134,8 +134,8 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
     },
     ({ workspaceId, threadId, labelId }) =>
       handleTool(() =>
-        client.corePut(
-          `/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}/label`,
+        client.corePatch(
+          `/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`,
           { labelId },
         ),
       ),
