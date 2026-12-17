@@ -4,11 +4,13 @@ import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
+import { reads, changes } from "../annotations.js";
 
 export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "calendio_list_meeting_links",
     {
+      ...reads("List Calendio meeting links"),
       description: "List Calendio meeting links (paginated, oldest first). A lead link needs a meetingLinkId from here.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -16,7 +18,6 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
         size: sizeSchema,
         groupId: idSchema.optional().describe("Only this link group's meeting links"),
       }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, page, size, groupId }) =>
       handleTool(() => inWorkspace(client, workspaceId).get("/meeting-links", buildQuery({ page, size, groupId }))),
@@ -25,6 +26,7 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
   server.registerTool(
     "calendio_set_meeting_link_active",
     {
+      ...changes("Turn Calendio meeting link on or off"),
       description: "Turn a Calendio meeting link on or off. An inactive link takes no bookings.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -38,6 +40,7 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
   server.registerTool(
     "calendio_list_availabilities",
     {
+      ...reads("List Calendio availabilities"),
       description: "List Calendio availabilities (weekly working-hour schedules) used by meeting links (paginated)",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -45,7 +48,6 @@ export function registerCalendioMeetingLinkTools(server: McpServer, client: ApiC
         size: sizeSchema,
         search: z.string().optional().describe("Search by name"),
       }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, page, size, search }) =>
       handleTool(() => inWorkspace(client, workspaceId).get("/availabilities", buildQuery({ page, size, search }))),

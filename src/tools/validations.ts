@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, acts } from "./annotations.js";
 
 const validationStatusesSchema = z.enum([
   "safe",
@@ -49,6 +50,7 @@ export function registerValidationTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "start_email_validation",
     {
+      ...acts("Start email validation"),
       description:
         "Starts an asynchronous email validation run for workspace contacts. Candidate membership is resolved and persisted before the 201 response. selected is exact, and skipped.duplicate is exact, supported counts. A non-empty selection returns pending; an empty selection returns failed with failureCode validation_scope_empty. The legacy strict option is omitted and deprecated. HTTP 402 means validation credits are unavailable. Retain the validationJobID and poll get_validation_results; its result is authoritative for validation outcomes, and failed runs must not be automatically resubmitted.",
       inputSchema: {
@@ -76,6 +78,7 @@ export function registerValidationTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "get_validation_results",
     {
+      ...reads("Get validation results"),
       description:
         "Polls an asynchronous validation run by validationJobID. Nonterminal runs report pending or in_progress; terminal runs report completed, partially_completed, or failed. Terminal counts are authoritative, failureCode is stable, and failed runs must not be automatically resubmitted. When enrolling from the run, omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts; non-empty statuses are evaluated from the run's persisted results. Legacy completed runs instead evaluate non-empty statuses against current Salesforge status.",
       inputSchema: {

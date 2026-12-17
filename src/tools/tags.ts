@@ -2,10 +2,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads } from "./annotations.js";
 
 /** Register paginated workspace tag discovery. */
 export function registerTagTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool("list_tags", {
+    ...reads("List tags"),
     description: "List workspace tags with IDs and names, pagination, and optional name search.",
     inputSchema: {
       workspaceId: z.string().min(1),

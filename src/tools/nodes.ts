@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads, adds, changes } from "./annotations.js";
 
 function nodesPath(workspaceId: string, sequenceId: string, nodeId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sequences/${enc(sequenceId)}/nodes`;
@@ -12,6 +13,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "list_sequence_nodes",
     {
+      ...reads("List sequence nodes"),
       description: "List all nodes (workflow steps) in a multichannel sequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -25,6 +27,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "get_sequence_node",
     {
+      ...reads("Get sequence node"),
       description: "Get a specific node by ID",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -39,8 +42,8 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "spam_check_sequence_node",
     {
+      ...reads("Spam-check sequence step"),
       description: "Run the spam check on the saved subject and body of an email action node. Returns one result per variant (variants with an empty subject and body are skipped) with a spam potential score and a rating (good, ok, bad) for each metric: spam words, links, images, emojis, word count and spintax variables. Read-only; the node is not changed. Checks the stored content, so save edits with update_action_node first.",
-      annotations: { readOnlyHint: true },
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -62,6 +65,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "create_action_node",
     {
+      ...adds("Create action node"),
       description: "Create an action node (email, LinkedIn message, connection request, etc.) in a multichannel sequence. IMPORTANT: branchId is required — get it from list_sequence_branches or list_sequence_nodes (branches array). Delay is set via waitDays (integer, days to wait before executing this node).",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -94,7 +98,8 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "update_action_node",
     {
-      description: "Update an existing action node's message content or delay. Delay is set via wait_in_minutes (integer minutes). To update message copy, pass variants with metadata containing subject and message.",
+      ...changes("Update action node"),
+      description: "Update an existing action node's message content or delay. Delay is set via wait_in_minutes (integer minutes). To update message copy, pass variants with metadata containing subject and message. variants replaces the whole list: a variant left out is deleted.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -109,7 +114,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
           }),
           exposureInPercentage: z.number().int().min(0).max(100).describe("Traffic percentage for this variant (all variants must sum to 100)"),
           isEnabled: z.boolean().optional().describe("Whether this variant is enabled"),
-        })).optional().describe("Message variants. Include id of existing variants. exposureInPercentage values must sum to 100."),
+        })).optional().describe("All the node's message variants, with the id of existing ones; any left out is deleted. exposureInPercentage values must sum to 100."),
         distributionStrategy: z.enum(["equal", "custom"]).optional().describe("How to distribute traffic across variants"),
       },
     },
@@ -124,6 +129,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "create_condition_node",
     {
+      ...adds("Create condition node"),
       description: "Create a condition node (branching logic) in a multichannel sequence. IMPORTANT: branchId is required.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -146,6 +152,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "delete_sequence_node",
     {
+      ...changes("Delete sequence node"),
       description: "Delete a node from a multichannel sequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),

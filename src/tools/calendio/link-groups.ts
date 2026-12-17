@@ -4,6 +4,7 @@ import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
+import { reads, adds, changes } from "../annotations.js";
 
 const groupId = idSchema.describe("Link group ID");
 
@@ -13,9 +14,9 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_list_link_groups",
     {
+      ...reads("List Calendio link groups"),
       description: "List Calendio link groups (paginated). A group is a person (one host) or a round-robin team; its members show their calendar status.",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, page: pageSchema, size: sizeSchema }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, page, size }) => handleTool(() => inWorkspace(client, workspaceId).get("/meeting-link-groups", buildQuery({ page, size }))),
   );
@@ -23,9 +24,9 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_get_link_group",
     {
+      ...reads("Get Calendio link group"),
       description: "Get a Calendio link group (a person or a round-robin team) by ID, with its members and their calendar status",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: groupId }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/meeting-link-groups/${enc(id)}`)),
   );
@@ -33,6 +34,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_connect_calendar",
     {
+      ...adds("Get Calendio calendar connection link", { openWorldHint: true }),
       description: "Start connecting a host's Google or Microsoft calendar to a person link group. A round-robin team has no calendar of its own: use each member's person group. Returns a consent URL that only the group's host can open, within 15 minutes.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -47,6 +49,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_get_busy_times",
     {
+      ...reads("Get Calendio busy times"),
       description: "Get the busy times on a link group's connected calendar between two date-times (at most 62 days apart)",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
@@ -54,7 +57,6 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
         from: z.iso.datetime({ offset: true }).describe("Start, ISO date-time"),
         to: z.iso.datetime({ offset: true }).describe("End, ISO date-time"),
       }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, id, from, to }) =>
       handleTool(() => inWorkspace(client, workspaceId).get(`/meeting-link-groups/${enc(id)}/calendar/busy`, buildQuery({ from, to }))),
@@ -63,9 +65,9 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_get_date_overrides",
     {
+      ...reads("Get Calendio date overrides"),
       description: "Get a host's date overrides, by their person link group (a round-robin team has none): days with different hours, or days off",
       inputSchema: z.strictObject({ workspaceId: workspaceSchema, id: groupId }),
-      annotations: { readOnlyHint: true },
     },
     ({ workspaceId, id }) => handleTool(() => inWorkspace(client, workspaceId).get(`/meeting-link-groups/${enc(id)}/date-overrides`)),
   );
@@ -73,6 +75,7 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
   server.registerTool(
     "calendio_replace_date_overrides",
     {
+      ...changes("Replace Calendio date overrides"),
       description: "Replaces a host's whole date-override list, by their person link group (a round-robin team has none). It applies to every meeting link the host takes bookings for. Read it first with calendio_get_date_overrides and send the merged list, because days left out lose their override. A date with no intervals is a day off.",
       inputSchema: z.strictObject({
         workspaceId: workspaceSchema,
