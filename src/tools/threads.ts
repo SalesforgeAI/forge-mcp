@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, changes, acts } from "./annotations.js";
 
 export function registerThreadTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "list_primebox_threads",
     {
+      ...reads("List primebox threads"),
       description:
         "List primebox threads (email and LinkedIn replies) in a workspace. Use 'positive' filter to fetch positive replies. " +
         "Combine with filter='unread' to get unanswered positive replies. " +
@@ -51,6 +53,7 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "get_thread",
     {
+      ...reads("Get thread"),
       description:
         "Get full thread details including email and LinkedIn messages, sequence context, and contact information. " +
         "Use this after list_primebox_threads to get the complete thread before drafting a reply.",
@@ -70,6 +73,7 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "reply_to_linkedin_thread",
     {
+      ...acts("Reply to LinkedIn thread"),
       description:
         "Send a LinkedIn reply to the contact associated with an existing primebox thread. " +
         "Use get_thread to read the conversation first and obtain the sending LinkedIn accountId from its LinkedIn messages. " +
@@ -100,6 +104,7 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "list_primebox_labels",
     {
+      ...reads("List primebox labels"),
       description:
         "List all primebox labels (sentiment categories) for a workspace. " +
         "Labels include built-in ones like 'positive', 'negative', 'ooo', 'meeting_booked', etc. " +
@@ -122,9 +127,11 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "update_thread_label",
     {
+      ...acts("Update thread label"),
       description:
         "Update the label (sentiment/status) of a thread. Use after replying to mark a thread as handled, " +
         "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels. " +
+        "The new label can start a subsequence, which sends messages to the contact, and update a connected CRM. " +
         "Returns the updated thread. update_thread can also remove a label or change read state.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -144,9 +151,11 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "update_thread",
     {
+      ...acts("Update thread"),
       description:
         "Mark a primebox thread read or unread, change its label, or both. Set labelId to null to remove the label. " +
-        "Get label IDs from list_primebox_labels. Returns the updated thread.",
+        "Get label IDs from list_primebox_labels. A new label can start a subsequence, which sends messages to the contact, " +
+        "and update a connected CRM. Returns the updated thread.",
       inputSchema: z.object({
         workspaceId: z.string().min(1).describe("Workspace ID"),
         threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
@@ -155,7 +164,6 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
       }).refine(({ isUnread, labelId }) => isUnread !== undefined || labelId !== undefined, {
         message: "Provide isUnread or labelId",
       }),
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     ({ workspaceId, threadId, ...body }) =>
       handleTool(() => client.corePatch(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`, body)),
@@ -164,12 +172,12 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "delete_thread",
     {
+      ...changes("Delete thread"),
       description: "Delete a primebox thread. It disappears from list_primebox_threads and cannot be restored with these tools.",
       inputSchema: {
         workspaceId: z.string().min(1).describe("Workspace ID"),
         threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
       },
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     ({ workspaceId, threadId }) =>
       handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`)),

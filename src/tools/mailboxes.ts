@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads, changes, acts } from "./annotations.js";
 
 export function registerMailboxTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "list_mailboxes",
     {
+      ...reads("List mailboxes"),
       description: "List mailboxes in a workspace with optional filters",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -23,6 +25,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "get_mailbox",
     {
+      ...reads("Get mailbox"),
       description: "Get mailbox details by ID",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -36,6 +39,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "download_email_attachments",
     {
+      ...reads("Download email attachments"),
       description: "Download all attachments from an email as a ZIP (returns content-type and base64-encoded data)",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -54,6 +58,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "download_email_attachment",
     {
+      ...reads("Download email attachment"),
       description: "Download a single email attachment by content ID (returns content-type and base64-encoded data)",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -73,6 +78,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "reply_to_email",
     {
+      ...acts("Reply to email"),
       description:
         "Send a reply to an email thread. The reply is queued for sending (async). " +
         "Use get_thread to read the conversation first, then provide the email ID of the message to reply to. " +
@@ -104,6 +110,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "forward_email",
     {
+      ...acts("Forward email"),
       description:
         "Forward an email from its mailbox to new recipients. The forward is queued for sending (async). " +
         "The original message is included automatically; its attachments are not forwarded.",
@@ -116,7 +123,6 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
         bcc: z.array(z.string()).optional().describe("BCC email addresses"),
         body: z.string().optional().describe("Optional note above the forwarded email (HTML supported)"),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     ({ workspaceId, mailboxId, emailId, to, cc, bcc, body }) =>
       handleTool(async () => {
@@ -128,6 +134,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
       }),
   );
   server.registerTool("delete_mailbox", {
+    ...changes("Delete mailbox"),
     description: "Delete a mailbox connection from Salesforge. Does not delete the email account at its provider.",
     inputSchema: { workspaceId: z.string().min(1), mailboxId: z.string().min(1) },
   }, ({ workspaceId, mailboxId }) =>
@@ -140,6 +147,7 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
     password: z.string().min(1).describe("Password or provider-issued app password"),
   });
   server.registerTool("update_mailbox_connection_settings", {
+    ...changes("Update mailbox connection settings", { openWorldHint: true }),
     description: "Update SMTP/IMAP credentials, including while connected. Only supports SMTP/IMAP mailboxes, not OAuth. Supply complete settings for at least one protocol; omitted protocols remain unchanged. Settings are verified before saving.",
     inputSchema: z.object({
       workspaceId: z.string().min(1),

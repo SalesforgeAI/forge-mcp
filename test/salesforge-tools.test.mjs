@@ -73,9 +73,9 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
   ];
   const listed = (await client.listTools()).tools;
   const hints = (name) => listed.find((tool) => tool.name === name).annotations;
-  assert.deepEqual(hints("update_thread"), { readOnlyHint: false, destructiveHint: true, idempotentHint: true });
-  assert.deepEqual(hints("delete_thread"), { readOnlyHint: false, destructiveHint: true, idempotentHint: true });
-  assert.deepEqual(hints("forward_email"), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true });
+  assert.deepEqual(hints("update_thread"), { title: "Update thread", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true });
+  assert.deepEqual(hints("delete_thread"), { title: "Delete thread", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false });
+  assert.deepEqual(hints("forward_email"), { title: "Forward email", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true });
   for (const [name, args, method, url, body, responseStatus = 200, expected = responseStatus === 204 ? {} : response] of cases) {
     assert.ok(listed.some((tool) => tool.name === name), name);
     status = responseStatus;

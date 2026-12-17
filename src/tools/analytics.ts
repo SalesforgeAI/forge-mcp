@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads } from "./annotations.js";
 
 const MAX_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -78,6 +79,7 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "list_sent_messages",
     {
+      ...reads("List sent messages"),
       description: [
         "List sent emails and LinkedIn messages for 1-10 multichannel sequences within a date window of at most 30 days (fromDate and toDate are both required and inclusive).",
         "Each message includes the contact, sender, subject, content, sentAt, and engagement: firstOpenedAt, openCount, clickCount, repliedAt, positiveReply, and bouncedAt. Optional fields are omitted when they do not apply. Open and click counts are always 0 for LinkedIn.",
@@ -85,7 +87,6 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
         "engagement=opened, bounced and clicked apply to email only. engagement=replied excludes out-of-office email replies. Setting messageType returns LinkedIn messages only.",
         "Messages sent before the sequence_id column was populated can be missing from results.",
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({
         workspaceId: z.string().min(1).describe("Workspace ID"),
         sequenceIds: z.array(z.number().int().positive()).min(1).max(10)
@@ -132,11 +133,11 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_email_analytics",
     {
+      ...reads("Get email analytics"),
       description: [
         "Get email totals over a date range and one entry per day of the range, in the requested time zone: sent, contacted, opens, clicks, replies, positive replies, meetings booked, opt-outs and bounces, with their rates.",
         scopeNote, rangeNote, trackingNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({ workspaceId, sequenceId: scopedSequenceId, fromDate, toDate, timezone })
         .superRefine(checkMetricsRange),
     },
@@ -146,12 +147,12 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "list_email_sender_analytics",
     {
+      ...reads("List email analytics by sender"),
       description: [
         "List sender profiles with their email metrics over a date range, ordered by senderProfileId.",
         "Use list_email_mailbox_analytics for per-mailbox metrics.",
         scopeNote, rangeNote, trackingNote, pagingNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({
         workspaceId, sequenceId: scopedSequenceId, fromDate, toDate, timezone, senderProfileIds, cursor,
         limit: z.number().int().min(1).max(100).optional().describe("Senders per page (default 50, maximum 100)"),
@@ -163,11 +164,11 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "list_email_mailbox_analytics",
     {
+      ...reads("List email analytics by mailbox"),
       description: [
         "List mailboxes with email activity in a date range and their email metrics. No total count is returned.",
         scopeNote, rangeNote, trackingNote, pagingNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({
         workspaceId, sequenceId: scopedSequenceId, fromDate, toDate, timezone, mailboxIds, cursor,
         senderProfileIds: idFilter(z.number().int().positive(), "Only the mailboxes of these sender profiles, 1-100 unique IDs"),
@@ -180,12 +181,12 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_email_node_analytics",
     {
+      ...reads("Get email analytics by step"),
       description: [
         "Get each email node of one multichannel sequence, with its variants and their metrics over a date range.",
         rangeNote,
         "Open and click fields are 0 when the sequence does not track them.",
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({ workspaceId, sequenceId, fromDate, toDate, timezone }).superRefine(checkMetricsRange),
     },
     ({ workspaceId, sequenceId, ...filters }) => getAnalytics(client, workspaceId, sequenceId, "email/nodes", filters),
@@ -194,11 +195,11 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_linkedin_analytics",
     {
+      ...reads("Get LinkedIn analytics"),
       description: [
         "Get LinkedIn totals over a date range and one entry per day of the range, in the requested time zone.",
         scopeNote, rangeNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({ workspaceId, sequenceId: scopedSequenceId, fromDate, toDate, timezone })
         .superRefine(checkMetricsRange),
     },
@@ -208,11 +209,11 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "list_linkedin_sender_analytics",
     {
+      ...reads("List LinkedIn analytics by sender"),
       description: [
         "List sender profiles with their LinkedIn metrics over a date range, ordered by senderProfileId.",
         scopeNote, rangeNote, pagingNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({
         workspaceId, sequenceId: scopedSequenceId, fromDate, toDate, timezone, senderProfileIds, linkedinAccountIds, cursor,
         limit: z.number().int().min(1).max(100).optional().describe("Senders per page (default 50, maximum 100)"),
@@ -224,11 +225,11 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_linkedin_node_analytics",
     {
+      ...reads("Get LinkedIn analytics by step"),
       description: [
         "Get each LinkedIn node of one multichannel sequence, with its variants and their metrics over a date range.",
         rangeNote,
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({ workspaceId, sequenceId, fromDate, toDate, timezone }).superRefine(checkMetricsRange),
     },
     ({ workspaceId, sequenceId, ...filters }) => getAnalytics(client, workspaceId, sequenceId, "linkedin/nodes", filters),
@@ -237,13 +238,13 @@ export function registerAnalyticsTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_sales_funnel",
     {
+      ...reads("Get sales funnel"),
       description: [
         "Get the sales funnel: contacts reached and replies by channel, positive replies, meetings booked and opportunities.",
         scopeNote,
         `For one sequence the funnel also has goals, and the dates are optional: omit fromDate and toDate for lifetime totals. For the whole workspace fromDate is required. toDate defaults to today in timezone, and the range can span at most ${MAX_METRICS_RANGE_DAYS} days, both ends included.`,
         "contactsTotal is always a lifetime count. Opportunities count only the sequences that track them.",
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.strictObject({
         workspaceId, sequenceId: scopedSequenceId, timezone,
         fromDate: fromDate.optional().describe("First day of the range, inclusive (YYYY-MM-DD). Required without sequenceId. With sequenceId, omit it and toDate for lifetime totals"),
