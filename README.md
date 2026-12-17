@@ -1,12 +1,12 @@
 # Forge MCP Server
 
-A remote MCP server that connects AI assistants to the full Salesforge product suite: Salesforge, Primeforge, Leadsforge, Infraforge, Warmforge, and Mailforge.
+A remote MCP server that connects AI assistants to the full Salesforge product suite: Salesforge, Primeforge, Leadsforge, Infraforge, Warmforge, Mailforge, and Calendio.
 
 Built on the [Model Context Protocol](https://modelcontextprotocol.io), works with Claude Desktop, Claude Code, Cursor, Windsurf, and any MCP-compatible client.
 
 ## Supported Products
 
-**Salesforge** (88 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, Primebox threads, LinkedIn accounts, sender profiles, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists
+**Salesforge** (102 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, Primebox threads, LinkedIn accounts, sender profiles, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists, sequence and workspace analytics
 
 **Primeforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, prewarmed mailboxes, bulk mailbox lookup
 
@@ -17,6 +17,8 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 **Warmforge** (15 tools) - Workspaces, mailboxes, warmup stats, placement tests, latest mailbox placement results
 
 **Mailforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, domain availability, auto-renewal, domain masking, forwarding
+
+**Calendio** (19 tools) - Personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
 
 Only provide API keys for the products you use. Tools for unconfigured products won't appear.
 
@@ -37,7 +39,8 @@ Add to your `claude_desktop_config.json`:
         "X-Leadsforge-Key": "YOUR_LEADSFORGE_API_KEY",
         "X-Infraforge-Key": "YOUR_INFRAFORGE_API_KEY",
         "X-Warmforge-Key": "YOUR_WARMFORGE_API_KEY",
-        "X-Mailforge-Key": "YOUR_MAILFORGE_API_KEY"
+        "X-Mailforge-Key": "YOUR_MAILFORGE_API_KEY",
+        "X-Calendio-Key": "YOUR_CALENDIO_API_KEY"
       }
     }
   }
@@ -57,7 +60,8 @@ claude mcp add salesforge \
   --header "X-Leadsforge-Key: YOUR_LEADSFORGE_API_KEY" \
   --header "X-Infraforge-Key: YOUR_INFRAFORGE_API_KEY" \
   --header "X-Warmforge-Key: YOUR_WARMFORGE_API_KEY" \
-  --header "X-Mailforge-Key: YOUR_MAILFORGE_API_KEY"
+  --header "X-Mailforge-Key: YOUR_MAILFORGE_API_KEY" \
+  --header "X-Calendio-Key: YOUR_CALENDIO_API_KEY"
 ```
 
 ### Cursor
@@ -79,6 +83,7 @@ Go to Settings > MCP and add a new server:
 | Infraforge | [app.infraforge.ai](https://app.infraforge.ai) > Settings > API |
 | Warmforge | [app.warmforge.ai](https://app.warmforge.ai) > Settings > API |
 | Mailforge | [app.mailforge.ai](https://app.mailforge.ai) > Settings > API |
+| Calendio | [app.calendio.ai](https://app.calendio.ai) > Integrations > Developers (admins only) |
 
 ## Authentication Headers
 
@@ -90,6 +95,7 @@ Go to Settings > MCP and add a new server:
 | Infraforge | `X-Infraforge-Key` | `YOUR_API_KEY` |
 | Warmforge | `X-Warmforge-Key` | `YOUR_API_KEY` |
 | Mailforge | `X-Mailforge-Key` | `YOUR_API_KEY` |
+| Calendio | `X-Calendio-Key` | `cal_...` |
 
 ## Multiple Accounts
 
@@ -136,6 +142,9 @@ After setup, try asking your AI assistant:
 - "Show which Warmforge mailboxes have 100% latest placement results"
 - "List my Mailforge domains"
 - "Check if example.com is available on Mailforge"
+- "Give every contact in sequence X their own Calendio booking link"
+- "Which Calendio meetings still need an outcome?"
+- "How are my Calendio booking links converting this month?"
 
 ## Asynchronous Email Validation
 
@@ -176,6 +185,7 @@ src/
     ├── sender-profiles.ts# sender profile management
     ├── validations.ts    # email validation
     ├── webhooks.ts       # webhook management
+    ├── products.ts       # product cards and their translations
     ├── dnc.ts            # do-not-contact lists
     ├── custom-vars.ts    # custom variables
     ├── reference.ts      # action/condition type lookups
@@ -183,7 +193,8 @@ src/
     ├── leadsforge/       # search, enrichment, lookalike, followers, local business tools
     ├── infraforge/       # domain, mailbox, credit tools
     ├── warmforge/        # workspace, mailbox, placement test tools
-    └── mailforge/        # workspace, domain, mailbox tools
+    ├── mailforge/        # workspace, domain, mailbox tools
+    └── calendio/         # lead link, meeting link, link group, webhook tools
 ```
 
 ## Self-Hosting
@@ -263,3 +274,17 @@ There is no independent LinkedIn deletion tool or email disconnect tool. The exi
 This requires [multichannel-api #1350](https://github.com/SalesforgeAI/multichannel-api/pull/1350) (SF-11040). The matching API change must be deployed before cookies can be used.
 
 `connect_linkedin_account` and `reconnect_linkedin_account` also accept `cookies` from a browser logged in to LinkedIn, instead of email and password. The cookies must include `li_at`; `li_a` is used when present (Sales Navigator). No OTP is asked, and the email is read from LinkedIn. Send `userAgent` of the same browser with them. A reconnect with cookies must be logged in to the same LinkedIn account and takes no email or password.
+
+## Salesforge product cards
+
+`update_product`, `delete_product` and `delete_product_translation` require [salesforge-api #3088](https://github.com/SalesforgeAI/salesforge-api/pull/3088) (SF-11385), as do the evaluations and translation IDs in product responses. The matching API change must be deployed before those can be used.
+
+| Tools | Behavior |
+| --- | --- |
+| `list_products`, `get_product` | Read cards with every language's content, quality evaluation and translation IDs. The entry whose language matches the card's `language` is the main one. |
+| `create_product` | Create a card in its main language, with optional translations. Translations take `industry` and `idealCustomerProfile` from the main product when left out. |
+| `update_product` | Change only the fields sent. Translations are matched by language: an existing one is updated, a new one is added. The main language can't change. Each language whose scored fields changed is scored again. |
+| `delete_product` | Delete a card. Sequences already using it keep running with its last content. |
+| `delete_product_translation` | Delete one translation by its `id`. The main language can't be deleted. |
+
+`pain`, `solution`, `costOfInaction` and `proofPoints` are scored and limited to 300 characters each.

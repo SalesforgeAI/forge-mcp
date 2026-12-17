@@ -11,6 +11,7 @@ import { registerMailboxTools } from "./tools/mailboxes.js";
 import { registerDncTools } from "./tools/dnc.js";
 import { registerCustomVarTools } from "./tools/custom-vars.js";
 import { registerWebhookTools } from "./tools/webhooks.js";
+import { registerProductTools } from "./tools/products.js";
 import { registerSequenceTools } from "./tools/sequences.js";
 import { registerSubsequenceTools } from "./tools/subsequences.js";
 import { registerNodeTools } from "./tools/nodes.js";
@@ -39,6 +40,10 @@ import { registerWarmforgeWorkspaceTools } from "./tools/warmforge/workspaces.js
 import { registerMailforgeWorkspaceTools } from "./tools/mailforge/workspaces.js";
 import { registerMailforgeDomainTools } from "./tools/mailforge/domains.js";
 import { registerMailforgeMailboxTools } from "./tools/mailforge/mailboxes.js";
+import { registerCalendioLeadLinkTools } from "./tools/calendio/lead-links.js";
+import { registerCalendioMeetingLinkTools } from "./tools/calendio/meeting-links.js";
+import { registerCalendioLinkGroupTools } from "./tools/calendio/link-groups.js";
+import { registerCalendioWebhookTools } from "./tools/calendio/webhooks.js";
 
 export interface ProductClients {
   salesforge?: SalesforgeClient;
@@ -47,6 +52,7 @@ export interface ProductClients {
   infraforge?: ApiClient;
   warmforge?: ApiClient;
   mailforge?: ApiClient;
+  calendio?: ApiClient;
 }
 
 export function createServer(clients: ProductClients): McpServer {
@@ -67,6 +73,7 @@ export function createServer(clients: ProductClients): McpServer {
     registerDncTools(server, c);
     registerCustomVarTools(server, c);
     registerWebhookTools(server, c);
+    registerProductTools(server, c);
     registerSequenceTools(server, c);
     registerSubsequenceTools(server, c);
     registerNodeTools(server, c);
@@ -115,6 +122,14 @@ export function createServer(clients: ProductClients): McpServer {
     registerMailforgeWorkspaceTools(server, c);
     registerMailforgeDomainTools(server, c);
     registerMailforgeMailboxTools(server, c);
+  }
+
+  if (clients.calendio) {
+    const c = clients.calendio;
+    registerCalendioLeadLinkTools(server, c);
+    registerCalendioMeetingLinkTools(server, c);
+    registerCalendioLinkGroupTools(server, c);
+    registerCalendioWebhookTools(server, c);
   }
 
   return server;
