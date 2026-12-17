@@ -218,7 +218,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "launch_sequence",
     {
-      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured)",
+      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured). Large sequences return status `launching` and become `active` when preparation finishes; `failed` requires support.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -231,7 +231,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "set_sequence_status",
     {
-      description: "Pause or activate a multichannel sequence",
+      description: "Pause or activate a multichannel sequence. Returns 409 while the sequence is `launching` or `failed`.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
