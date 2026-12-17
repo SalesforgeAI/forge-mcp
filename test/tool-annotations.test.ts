@@ -8,11 +8,11 @@ import { PRODUCTS, toolProduct } from "../src/products.js";
 import { createServer } from "../src/server.js";
 
 /**
- * Anthropic's directory takes 250 KB for the tool list and the listing's own text together, and 100 KB for one tool.
- * The list stays further below that, to leave room for the text.
+ * Anthropic's directory takes 250 KB for the tool list and the listing's own text together, and refuses schemas that
+ * nest very deep. It doesn't say how it counts, so the list stays well below that even when written with spaces.
  */
-const MAX_TOOL_LIST_BYTES = 235_000;
-const MAX_TOOL_BYTES = 100_000;
+const MAX_TOOL_LIST_BYTES = 215_000;
+const MAX_SCHEMA_DEPTH = 7;
 
 let tools: Tool[];
 
@@ -37,9 +37,10 @@ test("the tools of every product are listed", () => {
 
 test("every tool has a title and says what it does to the user's account", () => {
   assert.deepEqual(breaking(({ title, annotations }) => !!title && annotations?.title === title), []);
-  for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const) {
+  for (const hint of ["readOnlyHint", "destructiveHint", "openWorldHint"] as const) {
     assert.deepEqual(breaking(({ annotations }) => typeof annotations?.[hint] === "boolean"), [], hint);
   }
+  assert.deepEqual(breaking(({ annotations }) => annotations?.readOnlyHint || typeof annotations?.idempotentHint === "boolean"), []);
 });
 
 test("no read-only tool is destructive", () => {
@@ -51,15 +52,32 @@ test("names and titles fit the app directories", () => {
   assert.equal(new Set(tools.map((tool) => tool.title)).size, tools.length);
 });
 
+/** The levels of objects and lists in a JSON value. */
+function depth(value: unknown): number {
+  return typeof value === "object" && value !== null ? 1 + Math.max(0, ...Object.values(value).map(depth)) : 0;
+}
+
+/** JSON with a space after every comma and colon. */
+function spaced(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(spaced).join(", ")}]`;
+  if (typeof value !== "object" || value === null) return JSON.stringify(value);
+  return `{${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${spaced(item)}`).join(", ")}}`;
+}
+
 test("the tool list is small enough for the app directories", () => {
-  const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
-  assert.ok(size(tools) <= MAX_TOOL_LIST_BYTES, `the list takes ${size(tools)} bytes, shorten descriptions to get it under ${MAX_TOOL_LIST_BYTES}`);
-  assert.deepEqual(breaking((tool) => size(tool) <= MAX_TOOL_BYTES), []);
+  const size = Buffer.byteLength(spaced(tools));
+  assert.ok(size <= MAX_TOOL_LIST_BYTES, `the list takes ${size} bytes, shorten descriptions to get it under ${MAX_TOOL_LIST_BYTES}`);
 });
 
-test("the tool list leaves out what the SDK repeats for every tool", () => {
+test("no tool's schema nests too deep for the app directories", () => {
+  assert.deepEqual(breaking(({ inputSchema }) => depth(inputSchema) <= MAX_SCHEMA_DEPTH), []);
+  assert.deepEqual(breaking(({ inputSchema }) => !JSON.stringify(inputSchema).includes('"$ref"')), []);
+});
+
+test("the tool list leaves out what apps know without it", () => {
   assert.deepEqual(breaking((tool) => !("execution" in tool) && !("$schema" in tool.inputSchema)), []);
+  assert.deepEqual(breaking(({ annotations }) => !(annotations?.readOnlyHint && "idempotentHint" in annotations)), []);
   const { workspaceId, fromDate } = tools.find(({ name }) => name === "get_email_analytics")!.inputSchema.properties as Record<string, object>;
-  assert.deepEqual(workspaceId, { type: "string", minLength: 1, description: "Workspace ID" });
-  assert.deepEqual(fromDate, { type: "string", format: "date", description: "First day of the range, inclusive (YYYY-MM-DD)" });
+  assert.deepEqual(workspaceId, { type: "string" });
+  assert.deepEqual(fromDate, { type: "string", format: "date", description: "First day, inclusive (YYYY-MM-DD)" });
 });

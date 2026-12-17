@@ -5,10 +5,11 @@ import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { idSchema, pageSchema, sizeSchema } from "./schemas.js";
 import { inWorkspace, workspaceSchema } from "./workspaces.js";
 import { reads, adds, changes } from "../annotations.js";
+import { anyObject, listedAs } from "../listing.js";
 
 const groupId = idSchema.describe("Link group ID");
 
-const time = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/).describe("HH:MM, 24-hour (24:00 allowed as an end)");
+const time = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/);
 
 export function registerCalendioLinkGroupTools(server: McpServer, client: ApiClient) {
   server.registerTool(
@@ -85,7 +86,8 @@ export function registerCalendioLinkGroupTools(server: McpServer, client: ApiCli
           .array(
             z.strictObject({
               date: z.iso.date().describe("YYYY-MM-DD"),
-              intervals: z.array(z.strictObject({ start: time, end: time })).describe("Hours available that day. No intervals means a day off."),
+              intervals: listedAs(z.array(anyObject), z.array(z.strictObject({ start: time, end: time })))
+                .describe("Hours available that day, each { start, end } as 24-hour HH:MM (24:00 allowed as an end). No intervals means a day off."),
             }),
           )
           .max(200),

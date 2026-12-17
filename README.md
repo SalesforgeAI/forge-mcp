@@ -194,6 +194,7 @@ src/
 ├── helpers.ts            # shared utilities
 └── tools/
     ├── annotations.ts    # title and hint presets every tool uses
+    ├── listing.ts        # keeps deep or repeated inputs short in the tool list
     ├── identity.ts       # API key validation
     ├── account.ts        # account credit balances and subscription
     ├── workspaces.ts     # workspace management

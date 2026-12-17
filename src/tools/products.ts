@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
 import { reads, adds, changes } from "./annotations.js";
+import { undescribed } from "./listing.js";
 
 const LANGUAGES = [
   "american_english", "british_english", "brazilian_portugese", "czech", "danish", "dutch", "estonian",
@@ -33,6 +34,9 @@ const cardFields = {
 const internalName = z.string().min(1).describe("Name the team uses for this product. Never shown to prospects");
 const cardPatch = z.object(cardFields).partial();
 
+/** The fields of a translation, which are explained in the product next to it. */
+const translationFields = undescribed(cardFields);
+
 export function registerProductTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool("list_products", {
     ...reads("List products"),
@@ -62,9 +66,9 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
       workspaceId: z.string().min(1),
       product: z.object({ ...cardFields, internalName: internalName.optional(), language }),
       translation: z.array(z.object({
-        ...cardFields,
-        industry: cardFields.industry.optional(),
-        idealCustomerProfile: cardFields.idealCustomerProfile.optional(),
+        ...translationFields,
+        industry: translationFields.industry.optional(),
+        idealCustomerProfile: translationFields.idealCustomerProfile.optional(),
         language,
       })).optional().describe("The same card in other languages, one entry per language"),
     },
@@ -85,7 +89,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
       workspaceId: z.string().min(1),
       productId: z.string().min(1),
       product: cardPatch.extend({ internalName: internalName.optional() }).optional(),
-      translation: z.array(cardPatch.extend({ language })).optional(),
+      translation: z.array(z.object(translationFields).partial().extend({ language })).optional(),
     },
   }, ({ workspaceId, productId, product, translation }) =>
     handleTool(() => client.corePatch(`/workspaces/${enc(workspaceId)}/products/${enc(productId)}`, {

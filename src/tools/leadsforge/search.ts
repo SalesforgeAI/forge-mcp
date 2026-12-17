@@ -3,20 +3,20 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery } from "../../helpers.js";
 import { reads } from "../annotations.js";
+import { anyObject, listedAs, undescribed } from "../listing.js";
 
-const includeExclude = z
-  .strictObject({
-    include: z.array(z.string()).optional(),
-    exclude: z.array(z.string()).optional(),
-  })
-  .optional();
+const includeExclude = listedAs(anyObject, z.strictObject({
+  include: z.array(z.string()).optional(),
+  exclude: z.array(z.string()).optional(),
+})).optional();
 
-const minMax = z
-  .strictObject({
-    min: z.number().optional(),
-    max: z.number().optional(),
-  })
-  .optional();
+const minMax = listedAs(anyObject, z.strictObject({
+  min: z.number().optional(),
+  max: z.number().optional(),
+})).optional();
+
+/** What the filters listed as any object take, for the descriptions of the tools that have them. */
+const filterNote = "Object filters take { include?: [...], exclude?: [...] } with text values unless they say otherwise, and ranges take { min?, max? }.";
 
 const searchFilters = {
   leadLocations: includeExclude.describe("Contact location filter, e.g. { include: ['United States'] }"),
@@ -31,7 +31,7 @@ const searchFilters = {
     })
     .optional()
     .describe("Contact language filter. primaryOnly=true matches only the contact's primary language"),
-  companyIndustries: includeExclude.describe("Company industry filter. Uses LinkedIn's standard industry taxonomy (exact match, lowercase). For free-form descriptors like 'lead generation' that aren't in the taxonomy, use companyKeywords instead."),
+  companyIndustries: includeExclude.describe("LinkedIn's standard industries (exact match, lowercase). For other terms, such as 'lead generation', use companyKeywords"),
   leadSeniorities: includeExclude.describe("Seniority filter, e.g. { include: ['c_suite','owner','founder','director','vp','manager','head'] }"),
   leadDepartments: includeExclude.describe("Department filter, e.g. { include: ['c_suite','master_sales'] }"),
   leadJobTitles: z
@@ -99,7 +99,7 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
     {
       ...reads("Search Leadsforge leads", { openWorldHint: true }),
       description:
-        "Search for leads in LeadsForge. Free up to a monthly number of calls, then 1 credit per call, pages included. Returns lead previews only — emails/LinkedIn require a follow-up call to leadsforge_enrich_emails / leadsforge_enrich_linkedin with the returned person IDs. For pagination, pass the cursor from the previous response as `cursor` — when cursor is set, filters are ignored and the prior result is scrolled.",
+        "Search for leads in LeadsForge. Free up to a monthly number of calls, then 1 credit per call, pages included. Returns lead previews only — emails/LinkedIn require a follow-up call to leadsforge_enrich_emails / leadsforge_enrich_linkedin with the returned person IDs. " + filterNote,
       inputSchema: z.strictObject({
         ...searchFilters,
         limit: z.number().optional().describe("Max results (1-2000)"),
@@ -118,8 +118,8 @@ export function registerLeadsforgeSearchTools(server: McpServer, client: ApiClie
     "leadsforge_count_search_results",
     {
       ...reads("Count Leadsforge leads", { openWorldHint: true }),
-      description: "Count leads matching a filter set without returning them. Free up to a monthly number of calls, then 1 credit per call. Same filters as leadsforge_search, no limit or cursor. Use it to size an audience before searching.",
-      inputSchema: z.strictObject(searchFilters),
+      description: "Count leads matching a filter set without returning them. Free up to a monthly number of calls, then 1 credit per call. Use it to size an audience before searching. Same filters as leadsforge_search, which explains them, without limit or cursor. " + filterNote,
+      inputSchema: z.strictObject(undescribed(searchFilters)),
     },
     (body) => handleTool(() => client.post("/search/count", body)),
   );

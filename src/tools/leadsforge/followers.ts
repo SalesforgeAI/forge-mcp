@@ -18,9 +18,9 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
         jobTitles: z.array(z.string()).optional().describe("Job title filter"),
         departments: z.array(z.string()).optional().describe("Department filter"),
         levels: z.array(z.string()).optional().describe("Seniority level filter"),
-        webhookURL: z.string().optional().describe("Webhook URL for completion notification"),
+        webhookURL: z.string().optional().describe("URL to notify when the job is done"),
         clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
-        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>
