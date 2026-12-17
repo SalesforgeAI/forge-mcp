@@ -31,7 +31,7 @@ test("SF-10349 lifecycle tools map MCP inputs to public API contracts", async (t
   });
   const cases = [
     ["update_sender_profile", { senderProfileId: "9", updates: { linkedinAccountId: 42 } }, "PATCH", `${mc}/sender-profiles/9`, { linkedinAccountId: 42 }],
-    ["update_sender_profile", { senderProfileId: "9", updates: { linkedinDailyLimits: { message: 20, follow: 0 } } }, "PATCH", `${mc}/sender-profiles/9`, { linkedinDailyLimits: { message: 20, follow: 0 } }],
+    ["update_sender_profile", { senderProfileId: "9", updates: { linkedinDailyLimits: { message: 20, follow: 0, comment: 10 } } }, "PATCH", `${mc}/sender-profiles/9`, { linkedinDailyLimits: { message: 20, follow: 0, comment: 10 } }],
     ["delete_mailbox", { mailboxId: "m/1" }, "DELETE", `${core}/mailboxes/m%2F1`, undefined, 204],
     ["update_mailbox_connection_settings", { mailboxId: "m1", smtp }, "PATCH", `${core}/mailboxes/m1/connection-settings`, { smtp }],
     ["update_mailbox_connection_settings", { mailboxId: "m1", imap: smtp }, "PATCH", `${core}/mailboxes/m1/connection-settings`, { imap: smtp }],
