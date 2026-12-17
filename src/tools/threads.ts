@@ -149,12 +149,13 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
         "Get label IDs from list_primebox_labels. Returns the updated thread.",
       inputSchema: z.object({
         workspaceId: z.string().min(1).describe("Workspace ID"),
-        threadId: z.string().min(1).describe("Thread ID"),
+        threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
         isUnread: z.boolean().optional().describe("true marks the thread unread, false marks it read"),
         labelId: z.string().nullable().optional().describe("Label ID to set, or null to remove the label"),
       }).refine(({ isUnread, labelId }) => isUnread !== undefined || labelId !== undefined, {
         message: "Provide isUnread or labelId",
       }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     ({ workspaceId, threadId, ...body }) =>
       handleTool(() => client.corePatch(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`, body)),
@@ -163,11 +164,12 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
   server.registerTool(
     "delete_thread",
     {
-      description: "Delete a primebox thread, the same as the trash button in Primebox.",
+      description: "Delete a primebox thread. It disappears from list_primebox_threads and cannot be restored with these tools.",
       inputSchema: {
         workspaceId: z.string().min(1).describe("Workspace ID"),
-        threadId: z.string().min(1).describe("Thread ID"),
+        threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
       },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
     ({ workspaceId, threadId }) =>
       handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`)),

@@ -68,6 +68,10 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["forward_email", { mailboxId: "m/1", emailId: "e/1", to: ["a@example.com"], cc: ["b@example.com"], bcc: ["c@example.com"], body: "<p>FYI</p>" }, "POST", `${core}/mailboxes/m%2F1/emails/e%2F1/forward`, { tos: ["a@example.com"], ccs: ["b@example.com"], bccs: ["c@example.com"], content: "<p>FYI</p>" }, 202, { status: "accepted", message: "Forward queued for sending" }],
   ];
   const listed = (await client.listTools()).tools;
+  const hints = (name) => listed.find((tool) => tool.name === name).annotations;
+  assert.deepEqual(hints("update_thread"), { readOnlyHint: false, destructiveHint: true, idempotentHint: true });
+  assert.deepEqual(hints("delete_thread"), { readOnlyHint: false, destructiveHint: true, idempotentHint: true });
+  assert.deepEqual(hints("forward_email"), { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true });
   for (const [name, args, method, url, body, responseStatus = 200, expected = responseStatus === 204 ? {} : response] of cases) {
     assert.ok(listed.some((tool) => tool.name === name), name);
     status = responseStatus;

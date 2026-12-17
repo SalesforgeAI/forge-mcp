@@ -109,13 +109,14 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
         "The original message is included automatically; its attachments are not forwarded.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
-        mailboxId: z.string().describe("Mailbox ID"),
-        emailId: z.string().describe("Email ID to forward (from get_thread response)"),
+        mailboxId: z.string().describe("Mailbox ID of the thread (from list_primebox_threads response)"),
+        emailId: z.string().describe("emailId of the email to forward, from get_thread (not its id)"),
         to: z.array(z.string()).min(1).describe("Recipient email addresses"),
         cc: z.array(z.string()).optional().describe("CC email addresses"),
         bcc: z.array(z.string()).optional().describe("BCC email addresses"),
         body: z.string().optional().describe("Optional note above the forwarded email (HTML supported)"),
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     ({ workspaceId, mailboxId, emailId, to, cc, bcc, body }) =>
       handleTool(async () => {

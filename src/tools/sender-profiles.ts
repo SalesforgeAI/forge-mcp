@@ -57,7 +57,7 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
             profileView: dailyLimit,
             postLike: dailyLimit,
             follow: dailyLimit,
-          }).strict().optional().describe("Max LinkedIn actions per day, 0-50 each; omitted actions keep their limit. The profile must have a linked LinkedIn account"),
+          }).strict().optional().describe("Max LinkedIn actions per day, 0-50 each; omitted actions keep their limit. Needs a LinkedIn account already linked, or attached in the same call"),
         }).strict().describe("Fields to update"),
       },
     },
