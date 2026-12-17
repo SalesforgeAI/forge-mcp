@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { adds, changes, acts } from "./annotations.js";
 
 function enrollPath(workspaceId: string, sequenceId: string) {
   return `/multichannel/workspaces/${enc(workspaceId)}/sequences/${enc(sequenceId)}/enrollments`;
@@ -92,7 +93,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "enroll_contacts",
     {
-      title: "Enroll Contacts (Deprecated)",
+      ...acts("Enroll contacts (deprecated)"),
       description:
         "Deprecated. Enrolls matching contacts immediately without conflict review. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Validation run errors are validation_run_not_completed, validation_run_failed, or validation_run_selection_empty. Use preflight_enrollments and confirm_enrollment_preflight for new integrations.",
       inputSchema: {
@@ -112,6 +113,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "preflight_enrollments",
     {
+      ...adds("Check contacts before enrollment"),
       description:
         "Checks matching contacts before enrollment and saves a preflight for 15 minutes. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Unavailable validation runs return validation_run_not_completed, validation_run_failed, or validation_run_selection_empty. Returns enrollment counts, sequences contacts can be moved from, and replied-contact information. A contact can appear in several moveGroups, so do not sum selectedContactCount across groups. Counts can include do-not-contact, unsubscribed, or bounce-shielded contacts: they are enrolled but receive no outreach. Use confirm_enrollment_preflight to apply a skip or move decision.",
       inputSchema: {
@@ -146,6 +148,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "preview_enrollment_move",
     {
+      ...adds("Preview moving contacts between sequences"),
       description:
         "Calculates the expected result of a move decision without changing enrollments. Returns expected enrollment, skip, and source-update counts with skip reasons. Omitting any required source sequence skips the entire contact; no partial move occurs. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. A stale preflight error includes a replacement preflight.",
       inputSchema: {
@@ -171,6 +174,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "confirm_enrollment_preflight",
     {
+      ...acts("Enroll checked contacts", { idempotentHint: true }),
       description:
         "Applies a skip or move decision to an enrollment preflight. A move is all-or-nothing per contact: omitting any required source sequence skips that contact. Returns enrolled contact IDs and actual enrollment, skip, source-update, and already-in-target counts. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. Stale preflights include a replacement; expired preflights require a new preflight.",
       inputSchema: confirmEnrollmentPreflightSchema,
@@ -188,6 +192,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
   server.registerTool(
     "remove_enrollments",
     {
+      ...changes("Remove contacts from sequence", { idempotentHint: false }),
       description:
         "Removes matching contacts from a multichannel sequence. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Enrollment preflight is not required.",
       inputSchema: {

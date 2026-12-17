@@ -11,12 +11,40 @@ export class ApiError extends Error {
   }
 }
 
+/** The error a tool shows when a product rejects a managed key, instead of the product's raw 401 body. */
+export function revokedKeyMessage(product: string): string {
+  return `${product} no longer accepts this connection's API key. Connect this app to your Forge account again to restore access.`;
+}
+
+/** The response's JSON, or an empty object when it has no body: a 204 never has one, and a 202 may not. */
+function parseJson(text: string) {
+  return text ? JSON.parse(text) : {};
+}
+
+/**
+ * `onUnauthorized` is set for OAuth connections only: their key is a managed one, so a 401 means the product no
+ * longer has it. Reports it and drops the body; the caller then throws with revokedKeyMessage.
+ */
+export function isRevokedKey(resp: Response, onUnauthorized?: () => void): boolean {
+  if (resp.status !== 401 || !onUnauthorized) return false;
+  onUnauthorized();
+  void resp.body?.cancel().catch(() => undefined);
+  return true;
+}
+
 export class ApiClient {
   constructor(
     private apiKey: string,
     private baseUrl: string,
     private product: string,
+    private onUnauthorized?: () => void,
+    private headers?: Record<string, string>,
   ) {}
+
+  /** The same client, sending these headers too. */
+  withHeaders(headers: Record<string, string>): ApiClient {
+    return new ApiClient(this.apiKey, this.baseUrl, this.product, this.onUnauthorized, { ...this.headers, ...headers });
+  }
 
   async get<T>(path: string, query?: Record<string, string | string[]>): Promise<T> {
     return this.request<T>("GET", path, query);
@@ -29,6 +57,11 @@ export class ApiClient {
     headers?: Record<string, string>,
   ): Promise<T> {
     return this.request<T>("POST", path, query, body, headers);
+  }
+
+  /** For an endpoint that answers with plain text, such as a CSV, instead of JSON. */
+  async postForText(path: string, body?: unknown): Promise<string> {
+    return this.request("POST", path, undefined, body, { Accept: "text/plain" }, (text) => text);
   }
 
   async patch<T>(path: string, body?: unknown): Promise<T> {
@@ -49,6 +82,7 @@ export class ApiClient {
     query?: Record<string, string | string[]>,
     body?: unknown,
     extraHeaders?: Record<string, string>,
+    parse: (text: string) => T = parseJson,
   ): Promise<T> {
     let url = `${this.baseUrl}${path}`;
     if (query) {
@@ -71,6 +105,7 @@ export class ApiClient {
       Authorization: this.apiKey,
       Accept: "application/json",
       "X-Source": "forge-mcp",
+      ...this.headers,
       ...extraHeaders,
     };
 
@@ -82,18 +117,13 @@ export class ApiClient {
     }
 
     return loggedFetch(this.product, url, init, async (resp) => {
+      if (isRevokedKey(resp, this.onUnauthorized)) throw new ApiError(401, revokedKeyMessage(this.product), this.product);
       if (!resp.ok) {
         const text = await resp.text();
         throw new ApiError(resp.status, text, this.product);
       }
 
-      // 204 No Content has no body; 202 Accepted may omit one too
-      const text = await resp.text();
-      if (!text) {
-        return {} as T;
-      }
-
-      return JSON.parse(text) as T;
+      return parse(await resp.text());
     });
   }
 }

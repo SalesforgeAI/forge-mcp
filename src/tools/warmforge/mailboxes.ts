@@ -3,11 +3,13 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { optionalWorkspaceIdSchema, resolveWarmforgePath } from "./workspaces.js";
+import { reads, changes, acts } from "../annotations.js";
 
 export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "warmforge_list_mailboxes",
     {
+      ...reads("List Warmforge mailboxes"),
       description: "List Warmforge mailboxes (paginated). Status: warm, pending, disconnected, suspended, all",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -30,6 +32,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_get_mailbox",
     {
+      ...reads("Get Warmforge mailbox"),
       description: "Get a Warmforge mailbox by email address",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -43,6 +46,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_connect_smtp_mailbox",
     {
+      ...acts("Connect SMTP mailbox to Warmforge"),
       description: "Connect an SMTP mailbox to Warmforge",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -58,6 +62,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_connect_oauth2_mailbox",
     {
+      ...acts("Connect OAuth mailbox to Warmforge"),
       description: "Connect an OAuth2 mailbox to Warmforge",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -71,6 +76,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_update_mailbox",
     {
+      ...changes("Update Warmforge mailbox", { openWorldHint: true }),
       description: "Update a Warmforge mailbox",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -85,6 +91,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_bulk_update_mailboxes",
     {
+      ...changes("Update Warmforge mailboxes in bulk", { openWorldHint: true }),
       description: "Update multiple Warmforge mailboxes at once",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -98,6 +105,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_delete_mailbox",
     {
+      ...changes("Delete Warmforge mailbox"),
       description: "Delete a Warmforge mailbox",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -111,6 +119,7 @@ export function registerWarmforgeMailboxTools(server: McpServer, client: ApiClie
   server.registerTool(
     "warmforge_get_mailbox_warmup_stats",
     {
+      ...reads("Get Warmforge warm-up stats"),
       description: "Get warmup statistics for a Warmforge mailbox",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,

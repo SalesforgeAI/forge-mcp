@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, adds } from "./annotations.js";
 
 function seqPath(workspaceId: string, sequenceId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sequences`;
@@ -16,6 +17,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "create_subsequence",
     {
+      ...adds("Create subsequence"),
       description:
         "Create a subsequence and attach it to a parent sequence. Subsequences are follow-up flows triggered when a contact receives a Primebox label after replying to the parent sequence. This creates the subsequence, assigns it to the parent, and adds a label trigger in one step. After creation, add action nodes (create_action_node) and configure sender profiles before launching.",
       inputSchema: {
@@ -66,6 +68,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "assign_subsequence",
     {
+      ...adds("Assign subsequence", { idempotentHint: true }),
       description:
         "Attach an existing subsequence to a parent sequence. The subsequence must have kind=subsequence. Use create_subsequence to create and attach in one step, or use this to link an existing subsequence.",
       inputSchema: {
@@ -87,6 +90,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "create_subsequence_trigger",
     {
+      ...adds("Create subsequence trigger", { idempotentHint: true }),
       description:
         "Add a Primebox label trigger to a subsequence. When a contact in the parent sequence receives this label, they enter the subsequence.",
       inputSchema: {
@@ -108,6 +112,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "list_subsequence_parents",
     {
+      ...reads("List subsequence parents"),
       description:
         "List every active parent-sequence assignment for a multichannel subsequence. Use this read-only tool to verify which parent sequences can trigger the subsequence.",
       inputSchema: {
@@ -126,6 +131,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "list_subsequence_members",
     {
+      ...reads("List subsequence members"),
       description:
         "List current members of a multichannel subsequence with enrollment and handoff timestamps. Filter by leadId to check whether one contact entered without changing its state.",
       inputSchema: {
@@ -158,6 +164,7 @@ export function registerSubsequenceTools(server: McpServer, client: SalesforgeCl
   server.registerTool(
     "list_subsequence_triggers",
     {
+      ...reads("List subsequence triggers"),
       description: "List all label triggers configured for a subsequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
