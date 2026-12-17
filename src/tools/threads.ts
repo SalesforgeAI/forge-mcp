@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
-import { reads, acts } from "./annotations.js";
+import { reads, changes, acts } from "./annotations.js";
 
 export function registerThreadTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
@@ -27,13 +27,14 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
         searchQuery: z.string().optional().describe("Search threads by keyword"),
         limit: z.number().optional().describe("Max results per page (default 10)"),
         offset: z.number().optional().describe("Offset for pagination"),
-        isUnread: z.boolean().optional().describe("Filter unread threads only")
+        isUnread: z.boolean().optional().describe("true returns only unread threads, false only read threads")
       },
     },
-    ({ workspaceId, positive, filter, labels, excludeLabels, mailboxIds, sequenceIds, searchQuery, limit, offset }) =>
+    ({ workspaceId, positive, filter, labels, excludeLabels, mailboxIds, sequenceIds, searchQuery, limit, offset, isUnread }) =>
       handleTool(() => {
         const params = new URLSearchParams();
         if (positive !== undefined) params.set("positive", String(positive));
+        if (isUnread !== undefined) params.set("isUnread", String(isUnread));
         if (filter) params.set("filter", filter);
         if (searchQuery) params.set("q", searchQuery);
         if (limit !== undefined) params.set("limit", String(limit));
@@ -130,7 +131,8 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
       description:
         "Update the label (sentiment/status) of a thread. Use after replying to mark a thread as handled, " +
         "or to reclassify a thread's sentiment. Get available label IDs from list_primebox_labels. " +
-        "The new label can start a subsequence, which sends messages to the contact, and update a connected CRM.",
+        "The new label can start a subsequence, which sends messages to the contact, and update a connected CRM. " +
+        "Returns the updated thread. update_thread can also remove a label or change read state.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         threadId: z.string().describe("Thread ID"),
@@ -139,10 +141,45 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
     },
     ({ workspaceId, threadId, labelId }) =>
       handleTool(() =>
-        client.corePut(
-          `/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}/label`,
+        client.corePatch(
+          `/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`,
           { labelId },
         ),
       ),
+  );
+
+  server.registerTool(
+    "update_thread",
+    {
+      ...acts("Update thread"),
+      description:
+        "Mark a primebox thread read or unread, change its label, or both. Set labelId to null to remove the label. " +
+        "Get label IDs from list_primebox_labels. A new label can start a subsequence, which sends messages to the contact, " +
+        "and update a connected CRM. Returns the updated thread.",
+      inputSchema: z.object({
+        workspaceId: z.string().min(1).describe("Workspace ID"),
+        threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
+        isUnread: z.boolean().optional().describe("true marks the thread unread, false marks it read"),
+        labelId: z.string().nullable().optional().describe("Label ID to set, or null to remove the label"),
+      }).refine(({ isUnread, labelId }) => isUnread !== undefined || labelId !== undefined, {
+        message: "Provide isUnread or labelId",
+      }),
+    },
+    ({ workspaceId, threadId, ...body }) =>
+      handleTool(() => client.corePatch(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`, body)),
+  );
+
+  server.registerTool(
+    "delete_thread",
+    {
+      ...changes("Delete thread"),
+      description: "Delete a primebox thread. It disappears from list_primebox_threads and cannot be restored with these tools.",
+      inputSchema: {
+        workspaceId: z.string().min(1).describe("Workspace ID"),
+        threadId: z.string().min(1).describe("Thread ID (from list_primebox_threads response)"),
+      },
+    },
+    ({ workspaceId, threadId }) =>
+      handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/threads/${enc(threadId)}`)),
   );
 }

@@ -1,8 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
-import { handleTool, enc } from "../helpers.js";
+import { handleTool, enc, buildQuery } from "../helpers.js";
 import { reads, adds, changes } from "./annotations.js";
+
+const pageInputs = {
+  page: z.number().int().positive().optional().describe("Page number (default 1)"),
+  limit: z.number().int().min(1).max(100).optional().describe("Page size (default 20, maximum 100)"),
+};
 
 function profilesPath(workspaceId: string, profileId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sender-profiles`;
@@ -36,17 +41,19 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
     "list_sender_profiles",
     {
       ...reads("List sender profiles"),
-      description: "List all sender profiles in a workspace",
-      inputSchema: { workspaceId: z.string().describe("Workspace ID") },
+      description: "List sender profiles in a workspace, one page at a time. If pagination.hasNext is true, request the next page.",
+      inputSchema: { workspaceId: z.string().describe("Workspace ID"), ...pageInputs },
     },
-    ({ workspaceId }) => handleTool(() => client.mcGet(profilesPath(workspaceId))),
+    ({ workspaceId, page, limit }) =>
+      handleTool(() => client.mcGet(profilesPath(workspaceId), buildQuery({ page, limit }))),
   );
 
+  const dailyLimit = z.number().int().min(0).max(50).optional();
   server.registerTool(
     "update_sender_profile",
     {
       ...changes("Update sender profile"),
-      description: "Update a sender profile name or mailboxIds, or attach an existing LinkedIn account to an unlinked profile. Repeating the same account ID is allowed; replacing another account is rejected. Omitted fields remain unchanged.",
+      description: "Update a sender profile name, mailboxIds, or LinkedIn daily limits, or attach an existing LinkedIn account to an unlinked profile. Repeating the same account ID is allowed; replacing another account is rejected. Omitted fields remain unchanged.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         senderProfileId: z.string().describe("Sender profile ID"),
@@ -54,6 +61,15 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
           name: z.string().optional(),
           mailboxIds: z.array(z.string()).optional().describe("Omit to preserve mailboxes; use [] to clear"),
           linkedinAccountId: z.number().int().positive().nullable().optional().describe("Existing unassigned account in this workspace; omitted or null leaves the association unchanged"),
+          linkedinDailyLimits: z.object({
+            message: dailyLimit,
+            inmailMessage: dailyLimit,
+            connectionRequest: dailyLimit,
+            profileView: dailyLimit,
+            postLike: dailyLimit,
+            follow: dailyLimit,
+            comment: dailyLimit,
+          }).strict().optional().describe("Max LinkedIn actions per day, 0-50 each; omitted actions keep their limit. Needs a LinkedIn account already linked, or attached in the same call"),
         }).strict().describe("Fields to update"),
       },
     },
@@ -79,14 +95,15 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
     "list_sequence_sender_profiles",
     {
       ...reads("List sequence sender profiles"),
-      description: "List sender profiles assigned to a multichannel sequence",
+      description: "List sender profiles assigned to a multichannel sequence, one page at a time. If pagination.hasNext is true, request the next page.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
+        ...pageInputs,
       },
     },
-    ({ workspaceId, sequenceId }) =>
-      handleTool(() => client.mcGet(seqProfilesPath(workspaceId, sequenceId))),
+    ({ workspaceId, sequenceId, page, limit }) =>
+      handleTool(() => client.mcGet(seqProfilesPath(workspaceId, sequenceId), buildQuery({ page, limit }))),
   );
 
   server.registerTool(

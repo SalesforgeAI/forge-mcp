@@ -89,10 +89,6 @@ export class SalesforgeClient {
     return this.request<T>("DELETE", CORE_BASE_URL, path);
   }
 
-  async corePut<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>("PUT", CORE_BASE_URL, path, undefined, body);
-  }
-
   async mcGet<T>(path: string, query?: QueryParams): Promise<T> {
     return this.request<T>("GET", MULTICHANNEL_BASE_URL, path, query);
   }
