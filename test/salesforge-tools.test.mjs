@@ -52,6 +52,9 @@ test("SF-9461 Salesforge tools map MCP inputs to public API contracts", async (t
     ["bulk_delete_contacts", { contactIds: ["c1", "c2"] }, "POST", `${core}/contacts/bulk-delete`, { contactIds: ["c1", "c2"] }, 204],
     ["list_tags", { limit: 20, offset: 0, search: "A & B", caseSensitive: false }, "GET", `${core}/tags?limit=20&offset=0&search=A+%26+B&caseSensitive=false`],
     ["create_sender_profile", { name: "Sender", mailboxIds: ["m1"], linkedinAccountId: 42 }, "POST", `${mc}/sender-profiles`, { name: "Sender", mailboxIds: ["m1"], linkedinAccountId: 42 }],
+    ["list_sender_profiles", {}, "GET", `${mc}/sender-profiles`],
+    ["list_sender_profiles", { page: 2, limit: 100 }, "GET", `${mc}/sender-profiles?page=2&limit=100`],
+    ["list_sequence_sender_profiles", { sequenceId: "7", page: 2, limit: 100 }, "GET", `${mc}/sequences/7/sender-profiles?page=2&limit=100`],
     ["bulk_create_sender_profiles", { profiles: [{ name: "Sender" }] }, "POST", `${mc}/sender-profiles/bulk`, { profiles: [{ name: "Sender" }] }],
     ["connect_linkedin_account", { email: "a@example.com", password: "secret", skipSenderProfile: true, proxy: { host: "socks5://proxy.example.com", port: 1080, username: "u", password: "p" } }, "POST", `${mc}/linkedin/accounts`, { email: "a@example.com", password: "secret", skipSenderProfile: true, proxy: { host: "socks5://proxy.example.com", port: 1080, username: "u", password: "p" } }],
     ["connect_linkedin_account", { cookies: [{ name: "li_at", value: "test-li-at", domain: ".www.linkedin.com" }], userAgent: "test-browser/1.0" }, "POST", `${mc}/linkedin/accounts`, { cookies: [{ name: "li_at", value: "test-li-at", domain: ".www.linkedin.com" }], userAgent: "test-browser/1.0" }],
@@ -97,6 +100,8 @@ test("invalid account and contact inputs never reach the API", async (t) => {
   const cases = [
     ["bulk_delete_contacts", { contactIds: [] }],
     ["bulk_delete_contacts", { contactIds: Array(1001).fill("c") }],
+    ["list_sender_profiles", { limit: 101 }],
+    ["list_sequence_sender_profiles", { sequenceId: "7", page: 0 }],
     ["bulk_create_sender_profiles", { profiles: [] }],
     ["bulk_create_sender_profiles", { profiles: Array(101).fill({ name: "A" }) }],
     ["create_sender_profile", { name: "A", linkedinAccountId: 0 }],

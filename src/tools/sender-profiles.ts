@@ -1,7 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
-import { handleTool, enc } from "../helpers.js";
+import { handleTool, enc, buildQuery } from "../helpers.js";
+
+const pageInputs = {
+  page: z.number().int().positive().optional().describe("Page number (default 1)"),
+  limit: z.number().int().min(1).max(100).optional().describe("Page size (default 20, maximum 100)"),
+};
 
 function profilesPath(workspaceId: string, profileId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sender-profiles`;
@@ -32,10 +37,12 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
   server.registerTool(
     "list_sender_profiles",
     {
-      description: "List all sender profiles in a workspace",
-      inputSchema: { workspaceId: z.string().describe("Workspace ID") },
+      description: "List sender profiles in a workspace, one page at a time. If pagination.hasNext is true, request the next page.",
+      inputSchema: { workspaceId: z.string().describe("Workspace ID"), ...pageInputs },
+      annotations: { readOnlyHint: true },
     },
-    ({ workspaceId }) => handleTool(() => client.mcGet(profilesPath(workspaceId))),
+    ({ workspaceId, page, limit }) =>
+      handleTool(() => client.mcGet(profilesPath(workspaceId), buildQuery({ page, limit }))),
   );
 
   const dailyLimit = z.number().int().min(0).max(50).optional();
@@ -81,14 +88,16 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
   server.registerTool(
     "list_sequence_sender_profiles",
     {
-      description: "List sender profiles assigned to a multichannel sequence",
+      description: "List sender profiles assigned to a multichannel sequence, one page at a time. If pagination.hasNext is true, request the next page.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
+        ...pageInputs,
       },
+      annotations: { readOnlyHint: true },
     },
-    ({ workspaceId, sequenceId }) =>
-      handleTool(() => client.mcGet(seqProfilesPath(workspaceId, sequenceId))),
+    ({ workspaceId, sequenceId, page, limit }) =>
+      handleTool(() => client.mcGet(seqProfilesPath(workspaceId, sequenceId), buildQuery({ page, limit }))),
   );
 
   server.registerTool(
