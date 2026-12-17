@@ -27,7 +27,7 @@ const enrollmentFiltersSchema = z.object({
     .string()
     .optional()
     .describe(
-      "Completed or partially completed validation run ID. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty validationStatuses use that run's persisted results; legacy completed runs use current Salesforge status. The API returns validation_run_not_completed, validation_run_failed, or validation_run_selection_empty when the run cannot supply contacts.",
+      "ID of a completed or partially completed validation run whose contacts to consider. Fails with validation_run_not_completed, validation_run_failed, or validation_run_selection_empty when the run can't supply contacts.",
     ),
   validationStatuses: z
     .array(
@@ -47,7 +47,7 @@ const enrollmentFiltersSchema = z.object({
     )
     .optional()
     .describe(
-      "Email validation statuses to include. Omitted or empty means no status restriction and all run candidates, including unvalidated contacts, are considered. For durable async runs, non-empty statuses are evaluated from that run's persisted results; legacy completed runs evaluate them against current Salesforge status.",
+      "Email validation statuses to include, as validationRunId recorded them; legacy runs use the current Salesforge status. Omitted or empty includes every status, unvalidated too.",
     ),
   excludeContacted: z.boolean().optional().describe("Whether to exclude contacts that have already been contacted."),
   hasEmail: z.boolean().optional().describe("Whether to require an email address."),
@@ -58,10 +58,10 @@ const targetSequenceIdDescription =
   "Sequence to enroll contacts into. Its status is not returned: enrollment into a draft sequence can succeed, but outreach starts only after the sequence is launched.";
 
 const moveSourceSequenceIdsDescription =
-  "Sequence IDs to move contacts from. If a contact has several required source sequences, include all of them; otherwise the contact is skipped entirely and no partial move occurs.";
+  "Sequence IDs to move contacts from. A contact is skipped entirely unless all of its required source sequences are included.";
 
 const skipRepliedDescription =
-  "Whether to exclude contacts that replied in another sequence. Required for move decisions: true skips them; false allows them when all required source sequences are selected.";
+  "Whether to skip contacts that replied in another sequence. Required for a move; false moves them when all their required source sequences are included.";
 
 const confirmEnrollmentPreflightSchema = z
   .object({
@@ -95,7 +95,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
     {
       ...acts("Enroll contacts (deprecated)"),
       description:
-        "Deprecated. Enrolls matching contacts immediately without conflict review. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Validation run errors are validation_run_not_completed, validation_run_failed, or validation_run_selection_empty. Use preflight_enrollments and confirm_enrollment_preflight for new integrations.",
+        "Deprecated. Enrolls matching contacts immediately without conflict review. Use preflight_enrollments and confirm_enrollment_preflight for new integrations.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe("Sequence ID."),
@@ -115,7 +115,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
     {
       ...adds("Check contacts before enrollment"),
       description:
-        "Checks matching contacts before enrollment and saves a preflight for 15 minutes. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Unavailable validation runs return validation_run_not_completed, validation_run_failed, or validation_run_selection_empty. Returns enrollment counts, sequences contacts can be moved from, and replied-contact information. A contact can appear in several moveGroups, so do not sum selectedContactCount across groups. Counts can include do-not-contact, unsubscribed, or bounce-shielded contacts: they are enrolled but receive no outreach. Use confirm_enrollment_preflight to apply a skip or move decision.",
+        "Checks matching contacts before enrollment and saves a preflight for 15 minutes. Returns enrollment counts, sequences contacts can be moved from, and replied-contact information. A contact can appear in several moveGroups, so do not sum selectedContactCount across groups. Counts can include do-not-contact, unsubscribed, or bounce-shielded contacts: they are enrolled but receive no outreach. Use confirm_enrollment_preflight to apply a skip or move decision.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe(targetSequenceIdDescription),
@@ -132,7 +132,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
           .enum(["all", "not_in_sequence", "in_sequence"])
           .optional()
           .describe(
-            "Workspace-wide sequence membership filter, not membership relative to the target sequence. all includes every matching contact; not_in_sequence includes contacts enrolled in no sequence in the workspace; in_sequence includes contacts enrolled in at least one sequence in the workspace. Defaults to all.",
+            "Which contacts to check by their enrollment in any sequence of the workspace, not only the target one: all (default), those in no sequence, or those in at least one.",
           ),
       },
     },
@@ -150,7 +150,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
     {
       ...adds("Preview moving contacts between sequences"),
       description:
-        "Calculates the expected result of a move decision without changing enrollments. Returns expected enrollment, skip, and source-update counts with skip reasons. Omitting any required source sequence skips the entire contact; no partial move occurs. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. A stale preflight error includes a replacement preflight.",
+        "Calculates the expected result of a move decision without changing enrollments. Returns expected enrollment, skip, and source-update counts with skip reasons. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. A stale preflight error includes a replacement preflight.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe(targetSequenceIdDescription),
@@ -176,7 +176,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
     {
       ...acts("Enroll checked contacts", { idempotentHint: true }),
       description:
-        "Applies a skip or move decision to an enrollment preflight. A move is all-or-nothing per contact: omitting any required source sequence skips that contact. Returns enrolled contact IDs and actual enrollment, skip, source-update, and already-in-target counts. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. Stale preflights include a replacement; expired preflights require a new preflight.",
+        "Applies a skip or move decision to an enrollment preflight. Returns enrolled contact IDs and actual enrollment, skip, source-update, and already-in-target counts. enrolledCount can include do-not-contact, unsubscribed, or bounce-shielded contacts; they receive no outreach. Stale preflights include a replacement; expired preflights require a new preflight.",
       inputSchema: confirmEnrollmentPreflightSchema,
     },
     ({ workspaceId, sequenceId, preflightId, action, moveSourceSequenceIds, skipReplied }) =>
@@ -194,7 +194,7 @@ export function registerEnrollmentTools(server: McpServer, client: SalesforgeCli
     {
       ...changes("Remove contacts from sequence", { idempotentHint: false }),
       description:
-        "Removes matching contacts from a multichannel sequence. Omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts. For durable async runs, non-empty statuses use persisted run results; legacy completed runs use current Salesforge status. Enrollment preflight is not required.",
+        "Removes matching contacts from a multichannel sequence. Enrollment preflight is not required.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID."),
         sequenceId: z.string().describe("Sequence ID."),

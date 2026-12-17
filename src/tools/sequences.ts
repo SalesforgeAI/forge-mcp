@@ -94,12 +94,12 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
     {
       ...reads("List sequence leads"),
       description: [
-        "List leads enrolled in a multichannel sequence. Each entry contains contact details in lead, current sequence enrollment state in enrollment, and timeline steps in execution order.",
-        "Each step includes available message content, replyContent, sender, delivery, engagement, and error details. Optional fields are omitted when unavailable or inapplicable. Sender identifies the profile and mailbox assigned to the step, with current profile details.",
-        "replyContent is the earliest stored reply associated with the step, regardless of current enrollment status. Replies are matched by task; unlinked replies are matched to the latest preceding execution on the same channel. It represents one reply, not the full conversation.",
-        "executionStatus describes step processing. scheduledAt is the planned execution time, subject to sequence and sender availability; blockedByLeadStatus identifies an enrollment status preventing a pending or scheduled step from running.",
-        "delivery applies to email, LinkedIn messages, and InMail. Its status is unknown, sent, or email-only bounced. Sent records a send without confirming receipt or reading. LinkedIn sends require a message associated with the step and omit sentAt. Email engagement counts are recorded events; zero counts do not establish tracking availability.",
-        "Pagination applies to leads, including when filtering by leadIds. Each lead includes its available timeline without separate pagination.",
+        "List leads enrolled in a multichannel sequence, with their contact details (lead), enrollment state (enrollment) and steps in execution order.",
+        "Each step has the message content, replyContent, sender (the profile and mailbox assigned to it), delivery, engagement and error details, where available.",
+        "replyContent is only the earliest reply to the step, not the full conversation.",
+        "scheduledAt is the planned time, subject to sequence and sender availability; blockedByLeadStatus is the enrollment status that keeps a pending or scheduled step from running.",
+        "delivery covers email, LinkedIn messages and InMail: unknown, sent (which doesn't confirm receipt) or, for email, bounced. LinkedIn sends have no sentAt. Email engagement counts of zero can also mean tracking is off.",
+        "Pages are of leads, each with all its steps.",
       ].join(" "),
       inputSchema: z.object({
         workspaceId: z.string().min(1).describe("Workspace ID"),

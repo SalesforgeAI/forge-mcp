@@ -8,7 +8,7 @@ import { reads } from "../annotations.js";
 /** Every Calendio tool takes it: a connection's key works in several workspaces, a workspace's own key in one. */
 export const workspaceSchema = idSchema
   .optional()
-  .describe("Calendio workspace to act in, from calendio_list_workspaces. Leave out only when it lists one");
+  .describe("Workspace ID from calendio_list_workspaces. Optional when it lists only one");
 
 /** The client for one workspace's requests; without an id, Calendio uses the key's only workspace. */
 export function inWorkspace(client: ApiClient, workspaceId?: string): ApiClient {
