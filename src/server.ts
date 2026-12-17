@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SalesforgeClient } from "./client.js";
 import { ApiClient } from "./api-client.js";
 import { productName, toolProduct } from "./products.js";
+import { compactToolList } from "./tool-list.js";
 import { registerIdentityTools } from "./tools/identity.js";
 import { registerAccountTools } from "./tools/account.js";
 import { registerWorkspaceTools } from "./tools/workspaces.js";
@@ -62,6 +63,7 @@ export function createServer(clients: ProductClients): McpServer {
     name: "forge-mcp",
     version: "2.0.0",
   });
+  compactToolList(server);
 
   if (clients.salesforge) {
     const c = clients.salesforge;

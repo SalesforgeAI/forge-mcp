@@ -187,6 +187,7 @@ src/
 ├── server.ts             # MCP server setup, tool registration
 ├── product-clients.ts    # one upstream client per product key
 ├── products.ts           # the products this server has tools for
+├── tool-list.ts          # leaves redundant schema parts out of the tool list
 ├── oauth/                # protected resource: token checks, credentials from auth-api, metadata
 ├── api-client.ts         # HTTP client for upstream APIs
 ├── client.ts             # legacy client

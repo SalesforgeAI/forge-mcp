@@ -95,11 +95,11 @@ export function registerCalendioLeadLinkTools(server: McpServer, client: ApiClie
       ...acts("Create Calendio lead links"),
       description: [
         "Create a personal Calendio booking link for each lead on one meeting link (get meetingLinkId from calendio_list_meeting_links).",
-        "A lead with an email is safe to repeat: an email already linked to that meeting link gets its existing link back, updated with the lead details sent this time. A lead without an email gets a new link on every call, so never send one that succeeded again.",
+        "An email already linked to that meeting link gets its existing link back, updated with the details sent now. A lead without an email gets a new link on every call, so never repeat one that succeeded.",
         "For a lead from Salesforge, set externalLeadId to sf:lead:<Salesforge contact id>; Salesforge only acts on meeting events with that prefix.",
         "personalize writes the lead an AI booking page from their linkedinUrl for 1 AI credit each; ask the user before using it on many leads.",
-        "Returns { results } in the same order as leads; each is { ok: true, leadLink } or { ok: false, index, email, error }, and one failure does not stop the rest.",
-        "If Calendio's rate limit is hit, the leads left come back ok: false and not attempted; wait as their error says, then send only those again.",
+        "Returns { results } in the order of leads, each { ok: true, leadLink } or { ok: false, index, email, error }; one failure doesn't stop the rest.",
+        "Leads not attempted because of Calendio's rate limit come back ok: false; wait as their error says, then send only those again.",
         "leadLink.url is the lead's personal booking link. Store it on the Salesforge contact as a custom variable (e.g. bulk_update_contacts with customVars booking_link, sending the contact's current name, company and position too) and use {{booking_link}} in sequence emails.",
       ].join(" "),
       inputSchema: z.strictObject({

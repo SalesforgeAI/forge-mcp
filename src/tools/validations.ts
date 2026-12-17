@@ -80,7 +80,7 @@ export function registerValidationTools(server: McpServer, client: SalesforgeCli
     {
       ...reads("Get validation results"),
       description:
-        "Polls an asynchronous validation run by validationJobID. Nonterminal runs report pending or in_progress; terminal runs report completed, partially_completed, or failed. Terminal counts are authoritative, failureCode is stable, and failed runs must not be automatically resubmitted. When enrolling from the run, omitted or empty validationStatuses means no status restriction and considers all run candidates, including unvalidated contacts; non-empty statuses are evaluated from the run's persisted results. Legacy completed runs instead evaluate non-empty statuses against current Salesforge status.",
+        "Polls an asynchronous validation run by its validationJobID. It is pending or in_progress until it ends as completed, partially_completed or failed, when its counts are final. Don't resubmit a failed run automatically. To enroll its contacts, pass the ID as validationRunId to preflight_enrollments.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         runId: z.string().describe("Validation run ID"),

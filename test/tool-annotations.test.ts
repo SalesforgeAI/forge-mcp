@@ -7,6 +7,13 @@ import { buildProductClients } from "../src/product-clients.js";
 import { PRODUCTS, toolProduct } from "../src/products.js";
 import { createServer } from "../src/server.js";
 
+/**
+ * Anthropic's directory takes 250 KB for the tool list and the listing's own text together, and 100 KB for one tool.
+ * The list stays further below that, to leave room for the text.
+ */
+const MAX_TOOL_LIST_BYTES = 235_000;
+const MAX_TOOL_BYTES = 100_000;
+
 let tools: Tool[];
 
 /** Lists the tools as an app connected to every product gets them. */
@@ -42,4 +49,17 @@ test("no read-only tool is destructive", () => {
 test("names and titles fit the app directories", () => {
   assert.deepEqual(breaking(({ name }) => /^[A-Za-z0-9_-]{1,64}$/.test(name)), []);
   assert.equal(new Set(tools.map((tool) => tool.title)).size, tools.length);
+});
+
+test("the tool list is small enough for the app directories", () => {
+  const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+  assert.ok(size(tools) <= MAX_TOOL_LIST_BYTES, `the list takes ${size(tools)} bytes, shorten descriptions to get it under ${MAX_TOOL_LIST_BYTES}`);
+  assert.deepEqual(breaking((tool) => size(tool) <= MAX_TOOL_BYTES), []);
+});
+
+test("the tool list leaves out what the SDK repeats for every tool", () => {
+  assert.deepEqual(breaking((tool) => !("execution" in tool) && !("$schema" in tool.inputSchema)), []);
+  const { workspaceId, fromDate } = tools.find(({ name }) => name === "get_email_analytics")!.inputSchema.properties as Record<string, object>;
+  assert.deepEqual(workspaceId, { type: "string", minLength: 1, description: "Workspace ID" });
+  assert.deepEqual(fromDate, { type: "string", format: "date", description: "First day of the range, inclusive (YYYY-MM-DD)" });
 });
