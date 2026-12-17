@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery, enc, idempotency } from "../../helpers.js";
+import { reads, acts } from "../annotations.js";
 
 export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "leadsforge_search_company_followers",
     {
+      ...acts("Collect LinkedIn company followers"),
       description: "Pull the people who follow a LinkedIn company page. Async, returns a jobID: poll leadsforge_get_company_followers_job and read the people with leadsforge_get_company_followers_results. Charged per follower collected. Filter values come from the leadsforge_get_followers_* tools.",
       inputSchema: z.strictObject({
         linkedinUrl: z.string().describe("LinkedIn company page URL, e.g. https://www.linkedin.com/company/salesforge"),
@@ -28,6 +30,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_company_followers_job",
     {
+      ...reads("Get Leadsforge company followers job"),
       description: "Get status of a company followers job",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Company followers job ID"),
@@ -39,6 +42,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_company_followers_results",
     {
+      ...reads("Get Leadsforge company followers results"),
       description: "Get the followers collected by a company followers job. Person IDs here can be sent to leadsforge_enrich_emails and leadsforge_enrich_phones.",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Company followers job ID"),
@@ -55,6 +59,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_list_company_followers_jobs",
     {
+      ...reads("List Leadsforge company followers jobs"),
       description: "List past and running company followers jobs, newest first",
       inputSchema: z.strictObject({
         limit: z.number().optional().describe("Max jobs (1-100; defaults to 25)"),
@@ -77,6 +82,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_followers_country_filters",
     {
+      ...reads("Get Leadsforge followers country filters"),
       description: "Get the country values accepted by leadsforge_search_company_followers",
       inputSchema: {},
     },
@@ -86,6 +92,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_followers_state_filters",
     {
+      ...reads("Get Leadsforge followers state filters"),
       description: "Get the state values accepted by leadsforge_search_company_followers",
       inputSchema: {},
     },
@@ -95,6 +102,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_followers_department_filters",
     {
+      ...reads("Get Leadsforge followers department filters"),
       description: "Get the department values accepted by leadsforge_search_company_followers",
       inputSchema: {},
     },
@@ -104,6 +112,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_followers_level_filters",
     {
+      ...reads("Get Leadsforge followers level filters"),
       description: "Get the seniority level values accepted by leadsforge_search_company_followers",
       inputSchema: {},
     },
@@ -113,6 +122,7 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
   server.registerTool(
     "leadsforge_get_followers_job_title_filters",
     {
+      ...reads("Get Leadsforge followers job title filters"),
       description: "Search the job title values accepted by leadsforge_search_company_followers",
       inputSchema: z.strictObject({
         search: z.string().optional().describe("Filter job titles by name"),

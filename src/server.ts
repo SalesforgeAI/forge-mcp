@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SalesforgeClient } from "./client.js";
 import { ApiClient } from "./api-client.js";
+import { productName, toolProduct } from "./products.js";
 import { registerIdentityTools } from "./tools/identity.js";
 import { registerAccountTools } from "./tools/account.js";
 import { registerWorkspaceTools } from "./tools/workspaces.js";
@@ -44,6 +45,7 @@ import { registerCalendioLeadLinkTools } from "./tools/calendio/lead-links.js";
 import { registerCalendioMeetingLinkTools } from "./tools/calendio/meeting-links.js";
 import { registerCalendioLinkGroupTools } from "./tools/calendio/link-groups.js";
 import { registerCalendioWebhookTools } from "./tools/calendio/webhooks.js";
+import { registerCalendioWorkspaceTools } from "./tools/calendio/workspaces.js";
 
 export interface ProductClients {
   salesforge?: SalesforgeClient;
@@ -126,6 +128,7 @@ export function createServer(clients: ProductClients): McpServer {
 
   if (clients.calendio) {
     const c = clients.calendio;
+    registerCalendioWorkspaceTools(server, c);
     registerCalendioLeadLinkTools(server, c);
     registerCalendioMeetingLinkTools(server, c);
     registerCalendioLinkGroupTools(server, c);
@@ -133,6 +136,29 @@ export function createServer(clients: ProductClients): McpServer {
   }
 
   return server;
+}
+
+/**
+ * Answers the request's calls to tools of products this connection has no key for. Apps keep the tool list from when
+ * they connected, so they still call a product's tools after the user disconnects it, and would only get "tool not
+ * found". The server must be one that handles a single request, so these tools never reach an app's tool list.
+ */
+export function registerDisconnectedTools(server: McpServer, clients: ProductClients, body: unknown): void {
+  const messages = [body].flat() as Array<{ method?: unknown; params?: { name?: unknown } } | null | undefined>;
+  const called = new Set(messages.map((message) => message?.method === "tools/call" ? message.params?.name : undefined));
+  for (const tool of called) {
+    if (typeof tool !== "string") continue;
+    const product = toolProduct(tool);
+    if (!product || clients[product]) continue;
+    const name = productName(product);
+    server.registerTool(tool, { description: `${name} isn't connected` }, () => ({
+      content: [{
+        type: "text",
+        text: `Error: ${name} isn't connected to this app. To use it, connect this app to your Forge account again and choose ${name}.`,
+      }],
+      isError: true,
+    }));
+  }
 }
 
 // Backward-compatible export

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, adds, changes, acts } from "./annotations.js";
 
 /** Build a workspace-scoped LinkedIn account URL. */
 function accountsPath(workspaceId: string, accountId?: number) {
@@ -33,6 +34,7 @@ export function registerLinkedinTools(server: McpServer, client: SalesforgeClien
     lastName: z.string().optional(),
   };
   server.registerTool("connect_linkedin_account", {
+    ...adds("Connect LinkedIn account", { openWorldHint: true }),
     description: "Connect a new LinkedIn account with email and password, or with the cookies of a browser logged in to LinkedIn (no OTP is asked, and the email is read from LinkedIn). By default creates a draft sender profile. Set skipSenderProfile=true to connect standalone, then use create_sender_profile or update_sender_profile with linkedinAccountId. Use get_linkedin_account to check state and submit_linkedin_account_otp for challenges. For an existing account use reconnect_linkedin_account.",
     inputSchema: z.object({
       workspaceId: z.string().min(1),
@@ -46,24 +48,28 @@ export function registerLinkedinTools(server: McpServer, client: SalesforgeClien
   }, ({ workspaceId, ...body }) => handleTool(() => client.mcPost(accountsPath(workspaceId), body)));
 
   server.registerTool("get_linkedin_account", {
+    ...reads("Get LinkedIn account"),
     description: "Get a LinkedIn account's connection state, including pending authentication challenges.",
     inputSchema: account,
   }, ({ workspaceId, linkedinAccountId }) =>
     handleTool(() => client.mcGet(accountsPath(workspaceId, linkedinAccountId))));
 
   server.registerTool("submit_linkedin_account_otp", {
+    ...adds("Submit LinkedIn account code", { openWorldHint: true }),
     description: "Submit a one-time code for a pending LinkedIn authentication challenge after connecting or reconnecting.",
     inputSchema: { ...account, code: z.string().min(4).max(10) },
   }, ({ workspaceId, linkedinAccountId, code }) =>
     handleTool(() => client.mcPost(`${accountsPath(workspaceId, linkedinAccountId)}/otp`, { code })));
 
   server.registerTool("disconnect_linkedin_account", {
+    ...changes("Disconnect LinkedIn account", { openWorldHint: true }),
     description: "Disconnect a LinkedIn session while preserving the account, sender-profile association, limits, and history. The account is not deleted or detached from its sender profile.",
     inputSchema: account,
   }, ({ workspaceId, linkedinAccountId }) =>
     handleTool(() => client.mcPost(`${accountsPath(workspaceId, linkedinAccountId)}/disconnect`)));
 
   server.registerTool("reconnect_linkedin_account", {
+    ...acts("Reconnect LinkedIn account"),
     description: "Reconnect an existing LinkedIn account with its password, or with the cookies of a browser logged in to the same LinkedIn account, preserving its ID and sender-profile association. Also supports standalone accounts. If email is supplied it must match the existing account. Check state with get_linkedin_account and answer challenges with submit_linkedin_account_otp.",
     inputSchema: z.object({
       ...account,

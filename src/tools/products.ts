@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads, adds, changes } from "./annotations.js";
 
 const LANGUAGES = [
   "american_english", "british_english", "brazilian_portugese", "czech", "danish", "dutch", "estonian",
@@ -34,6 +35,7 @@ const cardPatch = z.object(cardFields).partial();
 
 export function registerProductTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool("list_products", {
+    ...reads("List products"),
     description: "List the workspace's Product cards. Each card has one entry per language in translations; the entry whose language matches the card's language is the main one.",
     inputSchema: {
       workspaceId: z.string().min(1),
@@ -44,6 +46,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
     handleTool(() => client.coreGet(`/workspaces/${enc(workspaceId)}/products`, buildQuery(page))));
 
   server.registerTool("get_product", {
+    ...reads("Get product"),
     description: "Get a Product card with every language's content, quality evaluation and translation IDs.",
     inputSchema: {
       workspaceId: z.string().min(1),
@@ -53,6 +56,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
     handleTool(() => client.coreGet(`/workspaces/${enc(workspaceId)}/products/${enc(productId)}`)));
 
   server.registerTool("create_product", {
+    ...adds("Create product"),
     description: "Create a Product card, the offering the AI writes outreach about. product is the main language, which can't change later; translation adds the same card in other languages, taking industry and idealCustomerProfile from product when left out. Every language is scored on pain, solution, costOfInaction and proofPoints: read the returned evaluations and improve any field whose checks are false with update_product.",
     inputSchema: {
       workspaceId: z.string().min(1),
@@ -75,6 +79,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
     })));
 
   server.registerTool("update_product", {
+    ...changes("Update product"),
     description: "Update a Product card. Send only the fields to change; anything left out stays as it is. product changes the main language. translation entries are matched by language: an existing one is updated and a new one is added (a new one needs name, pain, solution, costOfInaction and proofPoints; industry and idealCustomerProfile default to the main product's). The main language can't be sent in translation. Each language whose pain, solution, costOfInaction or proofPoints changed is scored again: read the returned evaluation and improve any field whose checks are false.",
     inputSchema: {
       workspaceId: z.string().min(1),
@@ -89,6 +94,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
     })));
 
   server.registerTool("delete_product", {
+    ...changes("Delete product"),
     description: "Delete a Product card. Sequences already using it keep running with its last content.",
     inputSchema: {
       workspaceId: z.string().min(1),
@@ -98,6 +104,7 @@ export function registerProductTools(server: McpServer, client: SalesforgeClient
     handleTool(() => client.coreDelete(`/workspaces/${enc(workspaceId)}/products/${enc(productId)}`)));
 
   server.registerTool("delete_product_translation", {
+    ...changes("Delete product translation"),
     description: "Delete one translation of a Product card by the id of its entry in translations, from get_product. The main language entry has no id and can't be deleted; delete the product instead.",
     inputSchema: {
       workspaceId: z.string().min(1),

@@ -1,8 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { isRevokedKey, revokedKeyMessage } from "./api-client.js";
 import { log, loggedFetch } from "./logging.js";
 
-const CORE_BASE_URL = "https://api.salesforge.ai/public/v2";
-const MULTICHANNEL_BASE_URL = "https://multichannel-api.salesforge.ai/public";
+// Production unless the deployment points at another environment, such as dev.
+const CORE_BASE_URL = process.env.SALESFORGE_API_URL?.trim() || "https://api.salesforge.ai/public/v2";
+const MULTICHANNEL_BASE_URL = process.env.SALESFORGE_MULTICHANNEL_API_URL?.trim() || "https://multichannel-api.salesforge.ai/public";
 
 /**
  * Salesforge answers 429 when an account goes over its public API rate limit. It rejects the request
@@ -54,12 +56,19 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
 
 export class SalesforgeClient {
   private apiKey: string;
+  private onUnauthorized?: () => void;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, onUnauthorized?: () => void) {
     if (!apiKey) {
       throw new Error("SALESFORGE_API_KEY is required");
     }
     this.apiKey = apiKey;
+    this.onUnauthorized = onUnauthorized;
+  }
+
+  /** Multichannel validates the same Salesforge key, so a 401 from either service means the key is gone. */
+  private rejectRevokedKey(resp: Response): void {
+    if (isRevokedKey(resp, this.onUnauthorized)) throw new SalesforgeApiError(401, revokedKeyMessage("Salesforge"));
   }
 
   async coreGet<T>(path: string, query?: QueryParams): Promise<T> {
@@ -124,6 +133,7 @@ export class SalesforgeClient {
     for (let attempt = 0; ; attempt++) {
       // A 429 that will be retried is returned, not thrown, so it is not logged as a failed request.
       const outcome = await loggedFetch("Salesforge", url, init, async (resp): Promise<{ result: T } | { waitMs: number }> => {
+        this.rejectRevokedKey(resp);
         if (resp.ok) return { result: await onOk(resp) };
 
         const retryAfterMs = parseRetryAfter(resp.headers.get("retry-after"));
