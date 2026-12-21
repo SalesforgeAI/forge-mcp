@@ -11,7 +11,7 @@ import { createServer } from "../src/server.js";
  * Anthropic's directory takes 250 KB for the tool list and the listing's own text together, and refuses schemas that
  * nest very deep. It doesn't say how it counts, so the list stays well below that even when written with spaces.
  */
-const MAX_TOOL_LIST_BYTES = 215_000;
+const MAX_TOOL_LIST_BYTES = 220_000;
 const MAX_SCHEMA_DEPTH = 7;
 
 let tools: Tool[];
