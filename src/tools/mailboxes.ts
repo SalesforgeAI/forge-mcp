@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
 import { reads, changes, acts } from "./annotations.js";
+import { replyMeetingLinkId } from "./meeting-links.js";
 
 export function registerMailboxTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
@@ -95,13 +96,14 @@ export function registerMailboxTools(server: McpServer, client: SalesforgeClient
           .describe("Include original email thread in reply (default: false)"),
         cc: z.array(z.string()).optional().describe("CC email addresses"),
         bcc: z.array(z.string()).optional().describe("BCC email addresses"),
+        meetingLinkId: replyMeetingLinkId,
       },
     },
-    ({ workspaceId, mailboxId, emailId, body, includeHistory, cc, bcc }) =>
+    ({ workspaceId, mailboxId, emailId, body, includeHistory, cc, bcc, meetingLinkId }) =>
       handleTool(async () => {
         await client.corePost(
           `/workspaces/${enc(workspaceId)}/mailboxes/${enc(mailboxId)}/emails/${enc(emailId)}/reply`,
-          { content: body, includeHistory, ccs: cc, bccs: bcc },
+          { content: body, includeHistory, ccs: cc, bccs: bcc, meetingLinkId },
         );
         return { status: "accepted", message: "Reply queued for sending" };
       }),

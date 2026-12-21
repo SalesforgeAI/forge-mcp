@@ -173,7 +173,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
     "create_sequence_with_steps",
     {
       ...adds("Create sequence with steps"),
-      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically.",
+      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically. {{calendio:meeting}} in a message becomes the lead's Calendio meeting link.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         name: z.string().min(1).describe("Sequence name"),
@@ -239,7 +239,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
     "launch_sequence",
     {
       ...acts("Launch sequence", { idempotentHint: true }),
-      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured)",
+      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured). A refused launch returns 400 whose data lists the issues (meeting links: data.meetingLinks.issues). Fix them and call again.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),

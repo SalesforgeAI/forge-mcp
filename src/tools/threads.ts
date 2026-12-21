@@ -3,6 +3,7 @@ import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
 import { reads, changes, acts } from "./annotations.js";
+import { replyMeetingLinkId } from "./meeting-links.js";
 
 export function registerThreadTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
@@ -88,6 +89,7 @@ export function registerThreadTools(server: McpServer, client: SalesforgeClient)
           contentType: z.string().optional().describe("Attachment MIME type"),
           contentBase64: z.string().min(1).describe("Base64-encoded attachment content"),
         })).optional().describe("Optional LinkedIn attachments; file types and size limits are validated by the API"),
+        meetingLinkId: replyMeetingLinkId,
       }).refine(({ message, attachments }) => message.trim().length > 0 || (attachments?.length ?? 0) > 0, {
         message: "Provide reply text or at least one attachment",
       }),

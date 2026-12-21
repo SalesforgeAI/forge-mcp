@@ -23,6 +23,7 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
     name: z.string().min(1),
     mailboxIds: z.array(z.string()).optional().describe("Existing mailbox IDs in this workspace"),
     linkedinAccountId: z.number().int().positive().optional().describe("Existing LinkedIn account ID in this workspace, not already attached to a profile"),
+    calendioHostId: z.string().min(1).optional().describe("The sender's Calendio host, from list_calendio_hosts"),
   });
   server.registerTool("create_sender_profile", {
     ...adds("Create sender profile"),
@@ -48,12 +49,26 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
       handleTool(() => client.mcGet(profilesPath(workspaceId), buildQuery({ page, limit }))),
   );
 
+  server.registerTool(
+    "get_sender_profile",
+    {
+      ...reads("Get sender profile"),
+      description: "Get a sender profile by ID, including its calendioHostId.",
+      inputSchema: {
+        workspaceId: z.string().describe("Workspace ID"),
+        senderProfileId: z.string().describe("Sender profile ID"),
+      },
+    },
+    ({ workspaceId, senderProfileId }) =>
+      handleTool(() => client.mcGet(profilesPath(workspaceId, senderProfileId))),
+  );
+
   const dailyLimit = z.number().int().min(0).max(50).optional();
   server.registerTool(
     "update_sender_profile",
     {
       ...changes("Update sender profile"),
-      description: "Update a sender profile name, mailboxIds, or LinkedIn daily limits, or attach an existing LinkedIn account to an unlinked profile. Repeating the same account ID is allowed; replacing another account is rejected. Omitted fields remain unchanged.",
+      description: "Update a sender profile name, mailboxIds, Calendio host, or LinkedIn daily limits, or attach an existing LinkedIn account to an unlinked profile. Repeating the same account ID is allowed; replacing another account is rejected. Omitted fields remain unchanged.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         senderProfileId: z.string().describe("Sender profile ID"),
@@ -61,6 +76,7 @@ export function registerSenderProfileTools(server: McpServer, client: Salesforge
           name: z.string().optional(),
           mailboxIds: z.array(z.string()).optional().describe("Omit to preserve mailboxes; use [] to clear"),
           linkedinAccountId: z.number().int().positive().nullable().optional().describe("Existing unassigned account in this workspace; omitted or null leaves the association unchanged"),
+          calendioHostId: z.string().min(1).nullable().optional().describe("The sender's Calendio host, from list_calendio_hosts; null clears it"),
           linkedinDailyLimits: z.object({
             message: dailyLimit,
             inmailMessage: dailyLimit,
