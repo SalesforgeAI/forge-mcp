@@ -20,6 +20,7 @@ import { registerNodeTools } from "./tools/nodes.js";
 import { registerBranchTools } from "./tools/branches.js";
 import { registerEnrollmentTools } from "./tools/enrollments.js";
 import { registerSenderProfileTools } from "./tools/sender-profiles.js";
+import { registerMeetingLinkTools } from "./tools/meeting-links.js";
 import { registerValidationTools } from "./tools/validations.js";
 import { registerReferenceTools } from "./tools/reference.js";
 import { registerThreadTools } from "./tools/threads.js";
@@ -84,6 +85,7 @@ export function createServer(clients: ProductClients): McpServer {
     registerBranchTools(server, c);
     registerEnrollmentTools(server, c);
     registerSenderProfileTools(server, c);
+    registerMeetingLinkTools(server, c);
     registerValidationTools(server, c);
     registerReferenceTools(server, c);
     registerThreadTools(server, c);

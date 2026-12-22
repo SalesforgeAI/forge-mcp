@@ -73,7 +73,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
     "create_action_node",
     {
       ...adds("Create action node"),
-      description: "Create an action node (email, LinkedIn message, connection request, etc.) in a multichannel sequence.",
+      description: "Create an action node (email, LinkedIn message, connection request, etc.) in a multichannel sequence. {{calendio:meeting}} in a message becomes the lead's Calendio meeting link.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -102,7 +102,7 @@ export function registerNodeTools(server: McpServer, client: SalesforgeClient) {
     "update_action_node",
     {
       ...changes("Update action node"),
-      description: "Update an existing action node's message content or delay. variants replaces the whole list: a variant left out is deleted.",
+      description: "Update an existing action node's message content or delay. variants replaces the whole list: a variant left out is deleted. {{calendio:meeting}} in a message becomes the lead's Calendio meeting link.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),

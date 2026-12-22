@@ -6,7 +6,7 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 ## Supported Products
 
-**Salesforge** (102 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, Primebox threads, LinkedIn accounts, sender profiles, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists, sequence and workspace analytics
+**Salesforge** (108 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, Primebox threads, LinkedIn accounts, sender profiles, Calendio meeting links in sequences and replies, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists, sequence and workspace analytics
 
 **Primeforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, prewarmed mailboxes, bulk mailbox lookup
 
@@ -151,6 +151,7 @@ After setup, try asking your AI assistant:
 - "List leads in sequence 31086 and show the actions and conditions executed for a lead"
 - "Show the parent sequences and enrolled contacts for subsequence 31086"
 - "Enroll these contacts into the sequence"
+- "Set the meeting link of sequence X to Anna's intro call and launch it"
 - "Show my Primeforge domains"
 - "Search Leadsforge for CTOs at SaaS companies in New York"
 - "Pull the followers of the Salesforge LinkedIn page and find their emails"
@@ -209,6 +210,7 @@ src/
     ├── linkedin.ts       # LinkedIn connection and session management
     ├── tags.ts           # workspace tag discovery
     ├── sender-profiles.ts# sender profile management
+    ├── meeting-links.ts  # Calendio meeting links of sequences and contacts
     ├── validations.ts    # email validation
     ├── webhooks.ts       # webhook management
     ├── products.ts       # product cards and their translations
@@ -349,3 +351,20 @@ This requires [multichannel-api #1350](https://github.com/SalesforgeAI/multichan
 | `delete_product_translation` | Delete one translation by its `id`. The main language can't be deleted. |
 
 `pain`, `solution`, `costOfInaction` and `proofPoints` are scored and limited to 300 characters each.
+
+## Calendio meeting links in Salesforge
+
+These tools use the Salesforge key, not a Calendio key. The matching Salesforge and Multichannel API changes must be deployed before the tools can be used.
+
+`{{calendio:meeting}}` in a sequence step message becomes each lead's personal Calendio link. Which meeting link that is comes from the sequence's meeting link settings and the Calendio host of each sender.
+
+| Tools | Behavior |
+| --- | --- |
+| `list_calendio_hosts` | List the workspace's Calendio hosts, round robin teams and their meeting links. The other tools take these IDs. `status` is `ready`, `not_included` (the plan has no Calendio) or `not_set_up`. |
+| `get_sequence_meeting_links`, `update_sequence_meeting_links` | Read or set the meeting link a sequence sends. `mode` is `single` (`hostId`, `linkId`), `team` (`teamId`, `linkId`) or `per_host` (`links`, one `{ hostId, linkId }` per sender's host). `null` clears a pick, and an only host, team or active link is then picked automatically. Saving resumes leads that were paused for a missing link. |
+| `get_sender_profile`, `create_sender_profile`, `bulk_create_sender_profiles`, `update_sender_profile` | Read or set a sender's Calendio host with `calendioHostId`. On update, a string sets it, `null` clears it, and leaving it out keeps it. |
+| `create_contact_meeting_link` | Create a contact's personal link for a meeting link, or return the existing one. Pass `threadId` to label that Primebox thread when a meeting is booked. |
+| `list_contact_meetings` | List a contact's meetings, newest first, one per personal link. |
+| `reply_to_email`, `reply_to_linkedin_thread` | `{{calendio:meeting}}` in the text is replaced with the contact's personal link for `meetingLinkId`. Without `meetingLinkId` the sender's only active link is used. If no link can be chosen, the reply is refused and nothing is sent. |
+
+`launch_sequence` returns a 400 when a draft is not ready. The error's `data` lists every blocking issue, with the meeting link issues in `data.meetingLinks.issues`. Fix them and call `launch_sequence` again.
