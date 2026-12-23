@@ -3,47 +3,64 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery, enc, idempotency } from "../../helpers.js";
 import { reads, acts } from "../annotations.js";
+import { anyObject, listedAs } from "../listing.js";
+
+const icpFilter = z.strictObject({
+  type: z.string(),
+  values: z
+    .array(
+      z
+        .strictObject({ id: z.string().optional(), text: z.string().optional(), exclude: z.boolean().optional() })
+        .refine((value) => value.id || value.text, "each value needs an id or a text"),
+    )
+    .min(1),
+});
 
 export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiClient) {
+  const v2 = client.withVersion("v2");
+
   server.registerTool(
     "leadsforge_search_company_followers",
     {
       ...acts("Collect LinkedIn company followers"),
-      description: "Pull the people who follow a LinkedIn company page. Async, returns a jobID: poll leadsforge_get_company_followers_job and read the people with leadsforge_get_company_followers_results. Charged per follower collected. Filter values come from the leadsforge_get_followers_* tools.",
+      description: "Pull the people who follow a LinkedIn company page. Async, returns a jobID: poll leadsforge_get_company_followers_job and read the people with leadsforge_get_company_followers_results. A job can take hours, up to 24h, and there is no list of followers jobs: keep the jobID, set webhookURL, or send the same idempotencyKey again to get the job back. Credits for `limit` are held up front; you pay only per follower collected. A filter value that can't be targeted returns 400. Countries match by name; for a state, city or metro area send an icpFilters REGION value with its place id from leadsforge_draft_followers_filters.",
       inputSchema: z.strictObject({
-        linkedinUrl: z.string().describe("LinkedIn company page URL, e.g. https://www.linkedin.com/company/salesforge"),
+        companyUrl: z.string().describe("LinkedIn company page URL, e.g. https://www.linkedin.com/company/salesforge"),
         limit: z.number().describe("How many followers to collect (1-50000)"),
-        countries: z.array(z.string()).optional().describe("Country filter"),
-        states: z.array(z.string()).optional().describe("State filter"),
-        jobTitles: z.array(z.string()).optional().describe("Job title filter"),
-        departments: z.array(z.string()).optional().describe("Department filter"),
-        levels: z.array(z.string()).optional().describe("Seniority level filter"),
+        countries: z.array(z.string()).optional().describe("Country names"),
+        jobTitles: z.array(z.string()).optional().describe("Current job titles, any text"),
+        departments: z.array(z.string()).optional().describe("Department names, e.g. Sales"),
+        levels: z.array(z.string()).optional().describe("Seniority names, e.g. Director, Vice President, CXO"),
+        icpFilters: listedAs(z.array(anyObject), z.array(icpFilter))
+          .optional()
+          .describe("Any filter from leadsforge_get_followers_filters: [{ type, values: [{ id?, text?, exclude? }] }]. type is the filter key, e.g. REGION, FUNCTION, SENIORITY_LEVEL. id is the value's LinkedIn id; CURRENT_TITLE and PAST_TITLE take text only. exclude: true drops people matching the value. The icpFilters from leadsforge_draft_followers_filters can be sent as they are"),
         webhookURL: z.string().optional().describe("URL to notify when the job is done"),
-        clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
         idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>
-      handleTool(() => client.post("/company-followers/search", body, undefined, idempotency(idempotencyKey))),
+      handleTool(() =>
+        v2.post("/company-followers/search", body, undefined, idempotency(idempotencyKey)),
+      ),
   );
 
   server.registerTool(
     "leadsforge_get_company_followers_job",
     {
       ...reads("Get Leadsforge company followers job"),
-      description: "Get status of a company followers job",
+      description: "Get status and progress of a company followers job: in_progress (can last hours, up to 24h), then completed, no_results or failed",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Company followers job ID"),
       }),
     },
-    ({ jobID }) => handleTool(() => client.get(`/company-followers/jobs/${enc(jobID)}`)),
+    ({ jobID }) => handleTool(() => v2.get(`/company-followers/jobs/${enc(jobID)}`)),
   );
 
   server.registerTool(
     "leadsforge_get_company_followers_results",
     {
       ...reads("Get Leadsforge company followers results"),
-      description: "Get the followers collected by a company followers job. Person IDs here can be sent to leadsforge_enrich_emails and leadsforge_enrich_phones.",
+      description: "Get the followers collected by a company followers job. Followers have no person ID. To find their emails or phones, pass them to leadsforge_enrich_emails or leadsforge_enrich_phones as people with linkedinURL = profileUrl, firstName, lastName and company = companyName (a URL alone that Leadsforge doesn't know comes back not_found), and externalID = objectUrn to match results back.",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Company followers job ID"),
         limit: z.number().optional().describe("Max results (1-500; defaults to 100)"),
@@ -52,87 +69,29 @@ export function registerLeadsforgeFollowersTools(server: McpServer, client: ApiC
     },
     ({ jobID, limit, offset }) =>
       handleTool(() =>
-        client.get(`/company-followers/jobs/${enc(jobID)}/results`, buildQuery({ limit: limit ?? 100, offset })),
+        v2.get(`/company-followers/jobs/${enc(jobID)}/results`, buildQuery({ limit: limit ?? 100, offset })),
       ),
   );
 
   server.registerTool(
-    "leadsforge_list_company_followers_jobs",
+    "leadsforge_get_followers_filters",
     {
-      ...reads("List Leadsforge company followers jobs"),
-      description: "List past and running company followers jobs, newest first",
+      ...reads("Get Leadsforge followers filters"),
+      description: "Get every filter leadsforge_search_company_followers accepts in icpFilters, with value ids. Free.",
+      inputSchema: {},
+    },
+    () => handleTool(() => v2.get("/company-followers/filters")),
+  );
+
+  server.registerTool(
+    "leadsforge_draft_followers_filters",
+    {
+      ...reads("Draft Leadsforge followers filters", { openWorldHint: true }),
+      description: "Turn a plain-English audience description into icpFilters for leadsforge_search_company_followers, e.g. \"sales directors in California, no interns\". Free, nothing is saved. assumptions says how it was read.",
       inputSchema: z.strictObject({
-        limit: z.number().optional().describe("Max jobs (1-100; defaults to 25)"),
-        offset: z.number().optional().describe("Offset"),
-        status: z.enum(["in_progress", "completed", "failed", "no_results"]).optional().describe("Filter by status"),
-        clientRequestID: z.string().optional().describe("Filter by your own request ID"),
-        from: z.string().optional().describe("Created after, RFC3339"),
-        to: z.string().optional().describe("Created before, RFC3339"),
+        description: z.string().describe("Who you want, in plain English (max 2000 chars)"),
       }),
     },
-    ({ limit, offset, status, clientRequestID, from, to }) =>
-      handleTool(() =>
-        client.get(
-          "/company-followers/jobs",
-          buildQuery({ limit: limit ?? 25, offset, status, clientRequestID, from, to }),
-        ),
-      ),
-  );
-
-  server.registerTool(
-    "leadsforge_get_followers_country_filters",
-    {
-      ...reads("Get Leadsforge followers country filters"),
-      description: "Get the country values accepted by leadsforge_search_company_followers",
-      inputSchema: {},
-    },
-    () => handleTool(() => client.get("/company-followers/filters/countries")),
-  );
-
-  server.registerTool(
-    "leadsforge_get_followers_state_filters",
-    {
-      ...reads("Get Leadsforge followers state filters"),
-      description: "Get the state values accepted by leadsforge_search_company_followers",
-      inputSchema: {},
-    },
-    () => handleTool(() => client.get("/company-followers/filters/states")),
-  );
-
-  server.registerTool(
-    "leadsforge_get_followers_department_filters",
-    {
-      ...reads("Get Leadsforge followers department filters"),
-      description: "Get the department values accepted by leadsforge_search_company_followers",
-      inputSchema: {},
-    },
-    () => handleTool(() => client.get("/company-followers/filters/departments")),
-  );
-
-  server.registerTool(
-    "leadsforge_get_followers_level_filters",
-    {
-      ...reads("Get Leadsforge followers level filters"),
-      description: "Get the seniority level values accepted by leadsforge_search_company_followers",
-      inputSchema: {},
-    },
-    () => handleTool(() => client.get("/company-followers/filters/levels")),
-  );
-
-  server.registerTool(
-    "leadsforge_get_followers_job_title_filters",
-    {
-      ...reads("Get Leadsforge followers job title filters"),
-      description: "Search the job title values accepted by leadsforge_search_company_followers",
-      inputSchema: z.strictObject({
-        search: z.string().optional().describe("Filter job titles by name"),
-        page: z.number().optional().describe("Page number (min 1)"),
-        pageSize: z.number().optional().describe("Page size (1-20)"),
-      }),
-    },
-    ({ search, page, pageSize }) =>
-      handleTool(() =>
-        client.get("/company-followers/filters/job-titles", buildQuery({ search, page, page_size: pageSize })),
-      ),
+    (body) => handleTool(() => v2.post("/company-followers/filters/draft", body)),
   );
 }
