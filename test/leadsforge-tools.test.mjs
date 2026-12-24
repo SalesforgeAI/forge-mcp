@@ -91,6 +91,12 @@ test("leadsforge tools map inputs to the public API contracts", async (t) => {
       "GET", `${base}/enrichment/jobs`, { limit: "25", status: "completed" }],
     ["leadsforge_preview_lookalikes", { domains: ["salesforge.ai"] },
       "POST", `${base}/lookalikes/preview`, {}, { domains: ["salesforge.ai"] }],
+    ["leadsforge_preview_lookalikes", { domains: ["salesforge.ai"], locations: [{ id: "1407", type: "state" }, { id: "145907", type: "city", name: "Austin, Texas, US" }] },
+      "POST", `${base}/lookalikes/preview`, {}, { domains: ["salesforge.ai"], locations: [{ id: "1407", type: "state" }, { id: "145907", type: "city", name: "Austin, Texas, US" }] }],
+    ["leadsforge_get_lookalikes_location_filters", {},
+      "GET", `${base}/lookalikes/filters/locations`, {}],
+    ["leadsforge_get_lookalikes_location_filters", { search: " austin, tx " },
+      "GET", `${base}/lookalikes/filters/locations/search`, { search: "austin, tx" }],
     ["leadsforge_search_company_followers", { companyUrl: "https://www.linkedin.com/company/salesforge", limit: 100, levels: ["CXO"], icpFilters: [{ type: "REGION", values: [{ id: "102095887", text: "California" }, { id: "105646813" }] }, { type: "CURRENT_TITLE", values: [{ text: "Intern", exclude: true }] }] },
       "POST", `${v2}/company-followers/search`, {}, { companyUrl: "https://www.linkedin.com/company/salesforge", limit: 100, levels: ["CXO"], icpFilters: [{ type: "REGION", values: [{ id: "102095887", text: "California" }, { id: "105646813" }] }, { type: "CURRENT_TITLE", values: [{ text: "Intern", exclude: true }] }] }],
     ["leadsforge_get_company_followers_job", { jobID: "fsj_1" },
@@ -160,6 +166,7 @@ test("strict schemas reject unknown keys and name them so the agent can retry", 
     ["leadsforge_search_company_followers", { linkedinUrl: "https://www.linkedin.com/company/x", limit: 10, states: ["California"], metros: ["Greater Boston"], clientRequestID: "r1" }, ["linkedinUrl", "states", "metros", "clientRequestID"]],
     ["leadsforge_search_company_followers", { companyUrl: "https://www.linkedin.com/company/x", limit: 10, icpFilters: [{ type: "REGION", values: [{ id: "1", label: "x" }] }] }, ["label"]],
     ["leadsforge_enrich_emails", { people: [{ linkedin: "https://www.linkedin.com/in/x" }] }, ["linkedin"]],
+    ["leadsforge_preview_lookalikes", { domains: ["salesforge.ai"], locations: [{ id: "1", type: "state", label: "Texas" }] }, ["label"]],
   ];
   for (const [name, args, badKeys] of cases) {
     const result = await client.callTool({ name, arguments: args });

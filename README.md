@@ -10,7 +10,7 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 **Primeforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, prewarmed mailboxes, bulk mailbox lookup
 
-**Leadsforge** (37 tools) - Contact search and count, email/phone/LinkedIn enrichment, company followers, lookalike search and free preview, local business discovery and owner enrichment, filter value lookups
+**Leadsforge** (37 tools) - Contact search and count, email/phone/LinkedIn enrichment, company followers, lookalike search and preview, local business discovery and owner enrichment, filter value lookups
 
 **Infraforge** (24 tools) - Workspaces, domains, mailboxes, DNS, domain availability, credits
 
