@@ -64,7 +64,7 @@ const searchFilters = {
     })
     .optional()
     .describe("Company technology filter"),
-  companyEmployeeNumberRange: minMax.describe("Employee count range, e.g. { min: 1, max: 50 }. NOT bucket strings."),
+  companyEmployeeNumberRange: minMax.describe("Matches the company's LinkedIn size band (0-1, 2-10, 11-50, 51-200, 201-500, 501-1000, 1001-5000, 5001-10000, 10001+) overlapping the range, except a band ending at min when min is above 1 and below max; use band edges, e.g. { min: 51, max: 200 }. A company with no band matches on its employee count. In results, company.employeeRange is the band; employeeCount counts LinkedIn profiles and can fall outside it. NOT bucket strings."),
   leadTenure: minMax.describe("Tenure in months"),
   companyFoundedYearRange: minMax.describe("Founded year range"),
   companyYearsInBusinessRange: minMax.describe("Years in business range"),
