@@ -46,6 +46,7 @@ import { registerCalendioLeadLinkTools } from "./tools/calendio/lead-links.js";
 import { registerCalendioMeetingLinkTools } from "./tools/calendio/meeting-links.js";
 import { registerCalendioLinkGroupTools } from "./tools/calendio/link-groups.js";
 import { registerCalendioWebhookTools } from "./tools/calendio/webhooks.js";
+import { registerCalendioRouterTools } from "./tools/calendio/routers.js";
 import { registerCalendioWorkspaceTools } from "./tools/calendio/workspaces.js";
 
 export interface ProductClients {
@@ -135,6 +136,7 @@ export function createServer(clients: ProductClients): McpServer {
     registerCalendioMeetingLinkTools(server, c);
     registerCalendioLinkGroupTools(server, c);
     registerCalendioWebhookTools(server, c);
+    registerCalendioRouterTools(server, c);
   }
 
   return server;

@@ -36,35 +36,43 @@ test("every Calendio tool is registered", async (t) => {
     "calendio_get_lead_link",
     "calendio_get_lead_link_analytics",
     "calendio_get_link_group",
+    "calendio_get_router",
     "calendio_get_webhook",
     "calendio_list_availabilities",
     "calendio_list_lead_links",
     "calendio_list_link_groups",
     "calendio_list_meeting_links",
+    "calendio_list_routers",
     "calendio_list_webhooks",
     "calendio_list_workspaces",
+    "calendio_test_router",
   ]);
   assert.deepEqual(names(tools), [
     "calendio_connect_calendar",
     "calendio_create_lead_links",
     "calendio_create_webhook",
     "calendio_delete_lead_link",
+    "calendio_delete_router",
     "calendio_delete_webhook",
     "calendio_get_busy_times",
     "calendio_get_date_overrides",
     "calendio_get_lead_link",
     "calendio_get_lead_link_analytics",
     "calendio_get_link_group",
+    "calendio_get_router",
     "calendio_get_webhook",
     "calendio_list_availabilities",
     "calendio_list_lead_links",
     "calendio_list_link_groups",
     "calendio_list_meeting_links",
+    "calendio_list_routers",
     "calendio_list_webhooks",
     "calendio_list_workspaces",
     "calendio_replace_date_overrides",
+    "calendio_save_router",
     "calendio_set_meeting_link_active",
     "calendio_set_meeting_outcome",
+    "calendio_test_router",
   ]);
 });
 
@@ -108,6 +116,15 @@ test("Calendio tools map inputs to the public API", async (t) => {
       "POST", "/webhook-endpoints", [], { url: "https://example.com/hook", events: ["meeting.booked", "meeting.held"] }],
     ["calendio_get_webhook", { id }, "GET", `/webhook-endpoints/${id}`, []],
     ["calendio_delete_webhook", { id }, "DELETE", `/webhook-endpoints/${id}`, []],
+    ["calendio_list_routers", { page: 2, size: 20 }, "GET", "/routers", [["page", "2"], ["size", "20"]]],
+    ["calendio_get_router", { id }, "GET", `/routers/${id}`, []],
+    ["calendio_save_router", { name: "Inbound", heading: "Talk to sales", questions: [{ key: "plan", label: "Plan", kind: "single", options: ["Growth"] }], rules: [{ combinator: "and", conditions: [{ source: "free_mail", operator: "eq" }], destination: { kind: "not_a_fit", message: "Work email, please" } }], fallback: { kind: "url", url: "https://example.com" } },
+      "POST", "/routers", [], { name: "Inbound", heading: "Talk to sales", questions: [{ key: "plan", label: "Plan", kind: "single", options: ["Growth"] }], rules: [{ combinator: "and", conditions: [{ source: "free_mail", key: "", operator: "eq", value: "" }], destination: { kind: "not_a_fit", message: "Work email, please" } }], fallback: { kind: "url", url: "https://example.com" } }],
+    ["calendio_save_router", { id, name: "Inbound", questions: [{ key: "notes", label: "Notes", kind: "text" }], rules: [], fallback: { kind: "team", meetingLinkGroupId: linkId } },
+      "PUT", `/routers/${id}`, [], { name: "Inbound", questions: [{ key: "notes", label: "Notes", kind: "text", options: [] }], rules: [], fallback: { kind: "team", meetingLinkGroupId: linkId } }],
+    ["calendio_test_router", { id, email: "ada@acme.com", answers: { plan: "Growth" }, params: { utm_source: "ads" } },
+      "POST", `/routers/${id}/test`, [], { email: "ada@acme.com", answers: [{ key: "plan", value: "Growth" }], params: [{ key: "utm_source", value: "ads" }] }],
+    ["calendio_delete_router", { id }, "DELETE", `/routers/${id}`, []],
   ];
 
   const tools = (await client.listTools()).tools.map((tool) => tool.name);
@@ -129,6 +146,32 @@ test("Calendio tools map inputs to the public API", async (t) => {
 
   await client.callTool({ name: "calendio_list_workspaces", arguments: {} });
   assert.equal(calls.at(-1).url.href, `${base}/workspaces`);
+});
+
+test("a router's analytics come with the router when asked for", async (t) => {
+  const client = await setup(t);
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const { pathname, search } = new URL(url);
+    asked.push(pathname + search);
+    return json(pathname.endsWith("/analytics") ? { visitors: 3 } : { id });
+  });
+  const result = await client.callTool({ name: "calendio_get_router", arguments: { id, analytics: true, timeZone: "Europe/Warsaw" } });
+  assert.ok(!result.isError, JSON.stringify(result));
+  assert.deepEqual(asked, [`/v1/routers/${id}`, `/v1/routers/${id}/analytics?timeZone=Europe%2FWarsaw`]);
+  assert.deepEqual(JSON.parse(result.content[0].text), { router: { id }, analytics: { visitors: 3 } });
+});
+
+test("a router's rules are checked in full though they're listed in brief", async (t) => {
+  const client = await setup(t);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => json({}));
+  const result = await client.callTool({
+    name: "calendio_save_router",
+    arguments: { name: "Inbound", questions: [], rules: [{ combinator: "and", conditions: [{ source: "email", operator: "is" }], destination: { kind: "url", url: "https://example.com" } }], fallback: { kind: "url", url: "https://example.com" } },
+  });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text.replace(/\s+/g, " "), /"path": \[ "rules", 0, "conditions", 0, "operator" \]/);
+  assert.equal(fetchMock.mock.callCount(), 0);
 });
 
 test("a batch stops at once when Calendio needs to know the workspace", async (t) => {

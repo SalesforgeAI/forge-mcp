@@ -18,7 +18,7 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 **Mailforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, domain availability, auto-renewal, domain masking, forwarding
 
-**Calendio** (20 tools) - Workspaces, personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
+**Calendio** (25 tools) - Workspaces, personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks, routers (build, try a lead, analytics)
 
 Only provide API keys for the products you use. Tools for unconfigured products won't appear.
 
