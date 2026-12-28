@@ -7,9 +7,10 @@ import { reads, acts } from "../annotations.js";
 const lookalikeFilters = {
   domains: z.array(z.string()).describe("Company domains to find lookalikes for (1-10)"),
   locations: z.array(z.strictObject({
-    id: z.string().describe("Location ID (use leadsforge_get_* filter tools to discover valid IDs)"),
-    type: z.enum(["region", "country"]).describe("Location type"),
-  })).optional().describe("Location filters — each entry is { id, type }"),
+    id: z.string().describe("Location ID from leadsforge_get_lookalikes_location_filters"),
+    type: z.enum(["region", "country", "state", "city"]),
+    name: z.string().optional().describe("Label from the location search"),
+  })).optional().describe("Same type: any matches; different types: all must match"),
   employeeRanges: z.array(z.string()).optional().describe("Employee range filters"),
   fundingStages: z.array(z.string()).optional().describe("Funding stage filters"),
   categories: z.array(z.string()).optional().describe("Category filters"),
@@ -83,9 +84,16 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
     "leadsforge_get_lookalikes_location_filters",
     {
       ...reads("Get Leadsforge lookalikes location filters"),
-      description: "Get the location IDs accepted by the locations filter in leadsforge_search_lookalikes and leadsforge_preview_lookalikes",
-      inputSchema: {},
+      description: "Location IDs for the lookalikes locations filter. No search: regions and countries. search: states and cities by name, e.g. austin, tx or london, uk",
+      inputSchema: z.strictObject({
+        search: z.string().trim().min(2).optional().describe("State or city, e.g. texas or austin, tx"),
+      }),
     },
-    () => handleTool(() => client.get("/lookalikes/filters/locations")),
+    ({ search }) =>
+      handleTool(() =>
+        search === undefined
+          ? client.get("/lookalikes/filters/locations")
+          : client.get("/lookalikes/filters/locations/search", { search }),
+      ),
   );
 }

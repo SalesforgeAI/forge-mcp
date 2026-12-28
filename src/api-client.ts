@@ -46,6 +46,12 @@ export class ApiClient {
     return new ApiClient(this.apiKey, this.baseUrl, this.product, this.onUnauthorized, { ...this.headers, ...headers });
   }
 
+  /** The same client on another version of the product's API, e.g. /public/v1 to /public/v2. */
+  withVersion(version: string): ApiClient {
+    const baseUrl = this.baseUrl.replace(/\/v\d+\/?$/, `/${version}`);
+    return new ApiClient(this.apiKey, baseUrl, this.product, this.onUnauthorized, this.headers);
+  }
+
   async get<T>(path: string, query?: Record<string, string | string[]>): Promise<T> {
     return this.request<T>("GET", path, query);
   }
