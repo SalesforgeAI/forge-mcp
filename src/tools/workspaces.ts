@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads, adds } from "./annotations.js";
 
 export function registerWorkspaceTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "list_workspaces",
     {
+      ...reads("List workspaces"),
       description: "List all workspaces (paginated)",
       inputSchema: { limit: z.number().optional().describe("Max results per page"), offset: z.number().optional().describe("Offset for pagination") },
     },
@@ -16,6 +18,7 @@ export function registerWorkspaceTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "create_workspace",
     {
+      ...adds("Create workspace"),
       description: "Create a new workspace",
       inputSchema: { name: z.string().describe("Workspace name") },
     },
@@ -25,6 +28,7 @@ export function registerWorkspaceTools(server: McpServer, client: SalesforgeClie
   server.registerTool(
     "get_workspace",
     {
+      ...reads("Get workspace"),
       description: "Get workspace details by ID",
       inputSchema: { workspaceId: z.string().describe("Workspace ID") },
     },

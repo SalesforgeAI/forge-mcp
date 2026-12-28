@@ -1,35 +1,16 @@
 #!/usr/bin/env node
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { SalesforgeClient } from "./client.js";
-import { ApiClient } from "./api-client.js";
+import type { ClientNameSource } from "./api-client.js";
+import { PRODUCTS } from "./products.js";
+import { buildProductClients } from "./product-clients.js";
 import { createServer, ProductClients } from "./server.js";
 
-function buildClients(getClientName: () => string | undefined): ProductClients {
-  const clients: ProductClients = {};
-
-  const sfKey = process.env.SALESFORGE_API_KEY;
-  if (sfKey) clients.salesforge = new SalesforgeClient(sfKey, getClientName);
-
-  const pfKey = process.env.PRIMEFORGE_API_KEY;
-  if (pfKey) clients.primeforge = new ApiClient(pfKey, "https://api.primeforge.ai/public", "PrimeForge", getClientName);
-
-  const lfKey = process.env.LEADSFORGE_API_KEY;
-  if (lfKey) clients.leadsforge = new ApiClient(lfKey, "https://api.leadsforge.ai/public/v1", "LeadsForge", getClientName);
-
-  const ifKey = process.env.INFRAFORGE_API_KEY;
-  if (ifKey) clients.infraforge = new ApiClient(ifKey, "https://api.infraforge.ai/public", "InfraForge", getClientName);
-
-  const wfKey = process.env.WARMFORGE_API_KEY;
-  if (wfKey) clients.warmforge = new ApiClient("Bearer " + wfKey, "https://api.warmforge.ai/public/v1", "WarmForge", getClientName);
-
-  const mfKey = process.env.MAILFORGE_API_KEY;
-  if (mfKey) clients.mailforge = new ApiClient(mfKey, "https://api.mailforge.ai/public", "MailForge", getClientName);
-
-  const calKey = process.env.CALENDIO_API_KEY;
-  if (calKey) clients.calendio = new ApiClient("Bearer " + calKey, "https://api.calendio.ai/v1", "Calendio");
-
-  return clients;
+/** One client per product with an API key in the environment, each reporting the MCP client name from `getClientName`. */
+function buildClients(getClientName: ClientNameSource): ProductClients {
+  return buildProductClients(Object.fromEntries(
+    PRODUCTS.map((product) => [product, process.env[`${product.toUpperCase()}_API_KEY`]]),
+  ), { getClientName });
 }
 
 async function main() {

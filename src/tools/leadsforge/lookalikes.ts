@@ -2,13 +2,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, idempotency } from "../../helpers.js";
+import { reads, acts } from "../annotations.js";
 
 const lookalikeFilters = {
   domains: z.array(z.string()).describe("Company domains to find lookalikes for (1-10)"),
   locations: z.array(z.strictObject({
-    id: z.string().describe("Location ID (use leadsforge_get_* filter tools to discover valid IDs)"),
-    type: z.enum(["region", "country"]).describe("Location type"),
-  })).optional().describe("Location filters — each entry is { id, type }"),
+    id: z.string().describe("Location ID from leadsforge_get_lookalikes_location_filters"),
+    type: z.enum(["region", "country", "state", "city"]),
+    name: z.string().optional().describe("Label from the location search"),
+  })).optional().describe("Same type: any matches; different types: all must match"),
   employeeRanges: z.array(z.string()).optional().describe("Employee range filters"),
   fundingStages: z.array(z.string()).optional().describe("Funding stage filters"),
   categories: z.array(z.string()).optional().describe("Category filters"),
@@ -18,12 +20,13 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_search_lookalikes",
     {
-      description: "Search for companies similar to provided domains. Costs 1 credit per company returned. Use leadsforge_preview_lookalikes first for a free look.",
+      ...acts("Find lookalike companies with Leadsforge"),
+      description: "Search for companies similar to provided domains. Costs 1 credit per company returned. Use leadsforge_preview_lookalikes first for a look that is not charged per company.",
       inputSchema: z.strictObject({
         ...lookalikeFilters,
         page: z.number().optional().describe("Page number (min 1; defaults to 1 — server rejects omission)"),
         pageSize: z.number().optional().describe("Page size (1-100; defaults to 25)"),
-        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+        idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
       }),
     },
     ({ idempotencyKey, ...body }) =>
@@ -40,7 +43,8 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_preview_lookalikes",
     {
-      description: "Free preview of companies similar to provided domains. No credits, company details only. To get people at those companies, pass a returned domain into leadsforge_search as companyDomains.include.",
+      ...reads("Preview lookalike companies with Leadsforge", { openWorldHint: true }),
+      description: "Preview companies similar to provided domains, company details only. Free up to a monthly number of calls, then 1 credit per call. To get people at those companies, pass a returned domain into leadsforge_search as companyDomains.include.",
       inputSchema: z.strictObject(lookalikeFilters),
     },
     (body) => handleTool(() => client.post("/lookalikes/preview", body)),
@@ -49,6 +53,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_seniority_filters",
     {
+      ...reads("Get Leadsforge seniority filters"),
       description: "Get available seniority filter values for LeadsForge",
       inputSchema: {},
     },
@@ -58,6 +63,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_department_filters",
     {
+      ...reads("Get Leadsforge department filters"),
       description: "Get available department filter values for LeadsForge",
       inputSchema: {},
     },
@@ -67,6 +73,7 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_employee_range_filters",
     {
+      ...reads("Get Leadsforge employee range filters"),
       description: "Get available employee range filter values for LeadsForge",
       inputSchema: {},
     },
@@ -76,9 +83,17 @@ export function registerLeadsforgeLookalikesTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_lookalikes_location_filters",
     {
-      description: "Get the location IDs accepted by the locations filter in leadsforge_search_lookalikes and leadsforge_preview_lookalikes",
-      inputSchema: {},
+      ...reads("Get Leadsforge lookalikes location filters"),
+      description: "Location IDs for the lookalikes locations filter. No search: regions and countries. search: states and cities by name, e.g. austin, tx or london, uk",
+      inputSchema: z.strictObject({
+        search: z.string().trim().min(2).optional().describe("State or city, e.g. texas or austin, tx"),
+      }),
     },
-    () => handleTool(() => client.get("/lookalikes/filters/locations")),
+    ({ search }) =>
+      handleTool(() =>
+        search === undefined
+          ? client.get("/lookalikes/filters/locations")
+          : client.get("/lookalikes/filters/locations/search", { search }),
+      ),
   );
 }

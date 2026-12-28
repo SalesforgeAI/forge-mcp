@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { PRODUCTS, type Product } from "./products.js";
 
 /** Leading User-Agent tokens of generic browsers, HTTP libraries and runtimes, which identify no MCP client. */
 const GENERIC_USER_AGENTS: ReadonlySet<string> = new Set([
@@ -27,6 +28,11 @@ export function clientHeaderName(name: string | undefined): string | undefined {
 export function clientLabelFromUserAgent(userAgent: string | undefined): string | undefined {
   const label = sanitizeClientLabel(userAgent?.match(/^[A-Za-z0-9][^\s/]*/)?.[0])?.toLowerCase();
   return label && !GENERIC_USER_AGENTS.has(label) ? label : undefined;
+}
+
+/** The presented provider keys, tagged by product so a token binds to which product each key belongs to. */
+export function sessionKeys(keys: Partial<Record<Product, string | undefined>>): string[] {
+  return PRODUCTS.flatMap((product) => (keys[product] ? [`${product}=${keys[product]}`] : []));
 }
 
 /** Issue stateless client identity tokens bound to the supplied provider keys. */

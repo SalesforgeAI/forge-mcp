@@ -3,11 +3,13 @@ import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { buildQuery, enc, handleTool } from "../../helpers.js";
 import { optionalWorkspaceIdSchema, resolveWarmforgePath } from "./workspaces.js";
+import { reads, changes, acts } from "../annotations.js";
 
 export function registerWarmforgePlacementTestTools(server: McpServer, client: ApiClient) {
   server.registerTool(
     "warmforge_create_placement_test",
     {
+      ...acts("Create Warmforge placement test"),
       description: "Create a Warmforge placement test",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -21,6 +23,7 @@ export function registerWarmforgePlacementTestTools(server: McpServer, client: A
   server.registerTool(
     "warmforge_list_placement_tests",
     {
+      ...reads("List Warmforge placement tests"),
       description: "List Warmforge placement tests (paginated)",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -42,6 +45,7 @@ export function registerWarmforgePlacementTestTools(server: McpServer, client: A
   server.registerTool(
     "warmforge_get_latest_mailbox_placement_results",
     {
+      ...reads("Get latest Warmforge placement results"),
       description: "Get the latest completed Warmforge placement test result for each mailbox ID",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -57,6 +61,7 @@ export function registerWarmforgePlacementTestTools(server: McpServer, client: A
   server.registerTool(
     "warmforge_get_placement_test",
     {
+      ...reads("Get Warmforge placement test"),
       description: "Get a Warmforge placement test by ID",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,
@@ -72,6 +77,7 @@ export function registerWarmforgePlacementTestTools(server: McpServer, client: A
   server.registerTool(
     "warmforge_delete_placement_test",
     {
+      ...changes("Delete Warmforge placement test"),
       description: "Delete a Warmforge placement test",
       inputSchema: {
         workspaceId: optionalWorkspaceIdSchema,

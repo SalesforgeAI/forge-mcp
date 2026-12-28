@@ -42,6 +42,7 @@ test("every Calendio tool is registered", async (t) => {
     "calendio_list_link_groups",
     "calendio_list_meeting_links",
     "calendio_list_webhooks",
+    "calendio_list_workspaces",
   ]);
   assert.deepEqual(names(tools), [
     "calendio_connect_calendar",
@@ -60,6 +61,7 @@ test("every Calendio tool is registered", async (t) => {
     "calendio_list_link_groups",
     "calendio_list_meeting_links",
     "calendio_list_webhooks",
+    "calendio_list_workspaces",
     "calendio_replace_date_overrides",
     "calendio_set_meeting_link_active",
     "calendio_set_meeting_outcome",
@@ -108,16 +110,38 @@ test("Calendio tools map inputs to the public API", async (t) => {
     ["calendio_delete_webhook", { id }, "DELETE", `/webhook-endpoints/${id}`, []],
   ];
 
-  for (const [name, args, method, path, query, body] of cases) {
-    const result = await client.callTool({ name, arguments: args });
-    assert.ok(!result.isError, `${name}: ${JSON.stringify(result)}`);
-    const call = calls.at(-1);
-    assert.equal(call.method, method, name);
-    assert.equal(call.url.origin + call.url.pathname, base + path, name);
-    assert.deepEqual([...call.url.searchParams], query, name);
-    assert.equal(call.headers.Authorization, "Bearer test-key", name);
-    assert.deepEqual(call.body, body, name);
+  const tools = (await client.listTools()).tools.map((tool) => tool.name);
+  assert.deepEqual(tools.filter((name) => !cases.some(([tested]) => tested === name)), ["calendio_list_workspaces"]);
+
+  for (const workspaceId of [undefined, otherLinkId]) {
+    for (const [name, args, method, path, query, body] of cases) {
+      const result = await client.callTool({ name, arguments: { ...args, workspaceId } });
+      assert.ok(!result.isError, `${name}: ${JSON.stringify(result)}`);
+      const call = calls.at(-1);
+      assert.equal(call.method, method, name);
+      assert.equal(call.url.origin + call.url.pathname, base + path, name);
+      assert.deepEqual([...call.url.searchParams], query, name);
+      assert.equal(call.headers.Authorization, "Bearer test-key", name);
+      assert.equal(call.headers["X-Calendio-Workspace"], workspaceId, name);
+      assert.deepEqual(call.body, body, name);
+    }
   }
+
+  await client.callTool({ name: "calendio_list_workspaces", arguments: {} });
+  assert.equal(calls.at(-1).url.href, `${base}/workspaces`);
+});
+
+test("a batch stops at once when Calendio needs to know the workspace", async (t) => {
+  const client = await setup(t);
+  const refused = { _tag: "workspace-required", message: "This key can act in several workspaces" };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => json(refused, 400));
+  const result = await client.callTool({
+    name: "calendio_create_lead_links",
+    arguments: { meetingLinkId: linkId, leads: [{ email: "ada@example.com" }, { email: "bo@example.com" }] },
+  });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /workspace-required/);
+  assert.equal(fetchMock.mock.callCount(), 1);
 });
 
 test("one failed lead does not stop the batch; results line up with leads", async (t) => {
@@ -177,7 +201,8 @@ test("strict schemas reject unknown keys and out-of-range page sizes", async (t)
   const client = await setup(t);
   const cases = [
     ["calendio_create_lead_links", { meetingLinkId: linkId, leads: [{ email: "a@b.co", lead: { firstName: "Ada" } }] }, /unrecognized_keys[\s\S]*firstName/],
-    ["calendio_list_lead_links", { workspaceId: id }, /unrecognized_keys[\s\S]*workspaceId/],
+    ["calendio_list_lead_links", { workspace: id }, /unrecognized_keys[\s\S]*workspace/],
+    ["calendio_list_lead_links", { workspaceId: "sales" }, /uuid/],
     ["calendio_list_lead_links", { size: 5 }, /too_small/],
     ["calendio_list_webhooks", { size: 51 }, /too_big/],
     ["calendio_get_lead_link", { id: "not-a-uuid" }, /uuid/],

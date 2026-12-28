@@ -2,11 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc } from "../helpers.js";
+import { reads, adds } from "./annotations.js";
 
 export function registerWebhookTools(server: McpServer, client: SalesforgeClient) {
   server.registerTool(
     "list_webhooks",
     {
+      ...reads("List webhooks"),
       description: "List all webhooks in a workspace",
       inputSchema: { workspaceId: z.string().describe("Workspace ID") },
     },
@@ -17,6 +19,7 @@ export function registerWebhookTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "create_webhook",
     {
+      ...adds("Create webhook", { openWorldHint: true }),
       description: "Create a new webhook. Each webhook subscribes to exactly one event type. To listen to multiple events, create multiple webhooks.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -46,6 +49,7 @@ export function registerWebhookTools(server: McpServer, client: SalesforgeClient
   server.registerTool(
     "get_webhook",
     {
+      ...reads("Get webhook"),
       description: "Get webhook details by ID",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),

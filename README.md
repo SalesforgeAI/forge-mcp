@@ -6,11 +6,11 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 ## Supported Products
 
-**Salesforge** (93 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, LinkedIn accounts, sender profiles, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists, sequence and workspace analytics
+**Salesforge** (102 tools) - Account credits and subscription, workspaces, contacts, sequences and subsequences, lead progress, mailboxes, Primebox threads, LinkedIn accounts, sender profiles, tags, enrollment preflight and confirmation, webhooks, email validation, do-not-contact lists, sequence and workspace analytics
 
 **Primeforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, prewarmed mailboxes, bulk mailbox lookup
 
-**Leadsforge** (41 tools) - Contact search and count, email/phone/LinkedIn enrichment, company followers, lookalike search and free preview, local business discovery and owner enrichment, filter value lookups
+**Leadsforge** (37 tools) - Contact search and count, email/phone/LinkedIn enrichment, company followers, lookalike search and preview, local business discovery and owner enrichment, filter value lookups
 
 **Infraforge** (24 tools) - Workspaces, domains, mailboxes, DNS, domain availability, credits
 
@@ -18,13 +18,30 @@ Built on the [Model Context Protocol](https://modelcontextprotocol.io), works wi
 
 **Mailforge** (23 tools) - Workspaces, domains, mailboxes, DNS management, domain availability, auto-renewal, domain masking, forwarding
 
-**Calendio** (19 tools) - Personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
+**Calendio** (20 tools) - Workspaces, personal booking links for leads, AI booking pages, meeting outcomes, lead link analytics, meeting links, availabilities, link groups, calendar connections, date overrides, webhooks
 
 Only provide API keys for the products you use. Tools for unconfigured products won't appear.
 
 ## Quick Start
 
-### Claude Desktop
+### Claude (connect with your Salesforge login)
+
+Add the connector with the URL `https://mcp.salesforge.ai/mcp` and click **Connect**. Claude opens a Salesforge page where you sign in and approve access; no API keys are needed. Claude can then use the Forge products your account uses. You can disconnect at any time in Salesforge under **Settings > API & MCP**.
+
+- Only account admins can connect.
+- A product can be connected once you have opened it at least once. To add one to an existing connection, connect again.
+- Connecting creates an API key for each product you pick. Those keys aren't listed in the products' settings; remove a product from the connection under **Connected apps**.
+- In Calendio, the connection works in every workspace you are an admin of.
+
+Claude Code can connect the same way:
+
+```bash
+claude mcp add --transport http salesforge https://mcp.salesforge.ai/mcp
+```
+
+Then run `/mcp` in Claude Code to sign in. The API-key headers below keep working for any client.
+
+### Claude Desktop (API keys)
 
 Add to your `claude_desktop_config.json`:
 
@@ -49,7 +66,7 @@ Add to your `claude_desktop_config.json`:
 
 Remove header lines for products you don't use. Restart Claude Desktop after saving.
 
-### Claude Code
+### Claude Code (API keys)
 
 ```bash
 claude mcp add salesforge \
@@ -99,7 +116,7 @@ Go to Settings > MCP and add a new server:
 
 ## Multiple Accounts
 
-If you manage multiple accounts (for example, different clients), add separate server entries:
+If you manage multiple accounts (for example, different clients), add separate server entries, each with that account's keys:
 
 ```json
 {
@@ -107,18 +124,20 @@ If you manage multiple accounts (for example, different clients), add separate s
     "salesforge-client-a": {
       "url": "https://mcp.salesforge.ai/mcp",
       "headers": {
-        "Authorization": "Bearer CLIENT_A_KEY"
+        "X-Salesforge-Key": "CLIENT_A_SALESFORGE_KEY"
       }
     },
     "salesforge-client-b": {
       "url": "https://mcp.salesforge.ai/mcp",
       "headers": {
-        "Authorization": "Bearer CLIENT_B_KEY"
+        "X-Salesforge-Key": "CLIENT_B_SALESFORGE_KEY"
       }
     }
   }
 }
 ```
+
+Don't send a product key as `Authorization: Bearer …`: that header carries OAuth access tokens and a key there is rejected.
 
 Each entry gets its own name and API keys. Your AI assistant sees tools from both and you specify which client to work with in your prompts.
 
@@ -163,12 +182,19 @@ Internal rollout order is binding: deploy the Multichannel async-validation cont
 ```
 src/
 ├── index.ts              # stdio entry point
-├── http.ts               # HTTP/SSE transport entry point
+├── http.ts               # HTTP entry point: resource server setup and listen
+├── app.ts                # HTTP routes: /health, resource metadata, /mcp with bearer or header keys
 ├── server.ts             # MCP server setup, tool registration
+├── product-clients.ts    # one upstream client per product key
+├── products.ts           # the products this server has tools for
+├── tool-list.ts          # leaves redundant schema parts out of the tool list
+├── oauth/                # protected resource: token checks, credentials from auth-api, metadata
 ├── api-client.ts         # HTTP client for upstream APIs
 ├── client.ts             # legacy client
 ├── helpers.ts            # shared utilities
 └── tools/
+    ├── annotations.ts    # title and hint presets every tool uses
+    ├── listing.ts        # keeps deep or repeated inputs short in the tool list
     ├── identity.ts       # API key validation
     ├── account.ts        # account credit balances and subscription
     ├── workspaces.ts     # workspace management
@@ -194,7 +220,7 @@ src/
     ├── infraforge/       # domain, mailbox, credit tools
     ├── warmforge/        # workspace, mailbox, placement test tools
     ├── mailforge/        # workspace, domain, mailbox tools
-    └── calendio/         # lead link, meeting link, link group, webhook tools
+    └── calendio/         # workspace, lead link, meeting link, link group, webhook tools
 ```
 
 ## Self-Hosting
@@ -207,14 +233,49 @@ npm run build
 npm run start:http
 ```
 
-The server listens on port 3000 by default. API keys are passed as headers per request, not as environment variables.
+The server listens on port 3000 by default. API keys are passed as headers per request, not as environment variables. A self-hosted server leaves `OAUTH_ENABLED` unset: it then accepts only the key headers.
+
+## Other environments
+
+The product APIs default to production. A deployment for another environment, such as dev (`mcp-dev.salesforge.ai`), points each one elsewhere:
+
+| Variable | Production default |
+| --- | --- |
+| `SALESFORGE_API_URL` | `https://api.salesforge.ai/public/v2` |
+| `SALESFORGE_MULTICHANNEL_API_URL` | `https://multichannel-api.salesforge.ai/public` |
+| `PRIMEFORGE_API_URL` | `https://api.primeforge.ai/public` |
+| `LEADSFORGE_API_URL` | `https://api.leadsforge.ai/public/v1` |
+| `INFRAFORGE_API_URL` | `https://api.infraforge.ai/public` |
+| `WARMFORGE_API_URL` | `https://api.warmforge.ai/public/v1` |
+| `MAILFORGE_API_URL` | `https://api.mailforge.ai/public` |
+| `CALENDIO_API_URL` | `https://api.calendio.ai/v1` |
+
+`buildspec.yml` builds the dev image from `develop`, and `buildspec-prod.yml` the production one from `main`.
+
+## OAuth (hosted deployment)
+
+With `OAUTH_ENABLED=true` the server is an OAuth protected resource (RFC 9728) whose authorization server is auth-api at `https://auth.salesforge.ai` (MCP authorization spec 2025-11-25). Clients find it through the `401` challenge on `/mcp` and `/.well-known/oauth-protected-resource/mcp`, then register, sign in and get tokens there; this server has no OAuth endpoints and no database of its own.
+
+- **Tokens:** each request's access token is an RFC 9068 JWT, checked here against the issuer's JWKS: issuer, `aud` equal to this server's `/mcp` URL, expiry and type.
+- **Product access:** the server asks auth-api's internal credentials route for the API keys of the token's grant (one managed key per product the user connected), caches them for a minute, and uses them for that connection's tool calls. The access token is never sent to the products. A product's `401` on a managed key is reported back to auth-api, which stops handing that key out. A call to a tool of a product outside the grant says the product isn't connected, since apps keep their old tool list after a product is disconnected.
+- **Header keys:** `X-*-Key` headers win whenever present, so API-key clients and self-hosted servers work as before.
+
+| Variable | Purpose |
+| --- | --- |
+| `OAUTH_ENABLED` | `true` serves the protected resource metadata and accepts bearer tokens |
+| `PUBLIC_BASE_URL` | Public origin, e.g. `https://mcp.salesforge.ai`; tokens must be for `<PUBLIC_BASE_URL>/mcp` |
+| `OAUTH_ISSUER` | The authorization server, e.g. `https://auth.salesforge.ai` |
+| `OAUTH_JWKS_URL` | Optional; defaults to `<OAUTH_ISSUER>/.well-known/jwks.json` |
+| `OAUTH_CREDENTIALS_URL` | auth-api's base URL for its internal credentials routes, e.g. its in-cluster service |
+| `OAUTH_CREDENTIALS_SECRET` | This resource's secret in auth-api's `OAUTH_RESOURCES` |
+| `OAUTH_SCOPES` | Optional; the scopes advertised in the challenge and metadata, default `full_access` |
 
 The HTTP endpoint uses stateless MCP POST requests. Standalone SSE streams are not offered: `GET /mcp` (and `HEAD`) returns `405 Method Not Allowed` before allocating an MCP server. Per-request servers and transports are closed after handling, on failures, and when clients disconnect before the response finishes.
 
-Onboarding attribution: Forge MCP forwards a client label as `X-MCP-Client` (alongside `X-Source: forge-mcp`) to the product APIs. On HTTP the label is chosen per request, in this order, and the same rules apply to every request, including `initialize` and anything other than `tools/call`:
+Onboarding attribution: Forge MCP forwards a client label as `X-MCP-Client` (alongside `X-Source: forge-mcp`) to every product API it connects to, Calendio included. It applies to header-key requests and to OAuth bearer-token requests alike. On HTTP the label is chosen per request, in this order, and the same rules apply to every request, including `initialize` and anything other than `tools/call`:
 
 1. **`X-MCP-Client` request header** supplied by the caller. Characters outside `A-Z a-z 0-9 . _ space / @ + -` are removed, the value is trimmed and limited to 64 characters, and it must contain at least one letter or digit; otherwise it is ignored.
-2. **Session token client name.** When `MCP_CLIENT_SESSION_SECRET` is set (the same random secret of at least 32 bytes on every HTTP replica), `initialize` returns a signed `Mcp-Session-Id` carrying the handshake client name (sanitized with the same rules), bound to the presented product credentials. It does not expire. The session id is optional attribution only: a missing, tampered or other-credential session id is never rejected, the request is simply served without the token's name.
+2. **Session token client name.** When `MCP_CLIENT_SESSION_SECRET` is set (the same random secret of at least 32 bytes on every HTTP replica), `initialize` returns a signed `Mcp-Session-Id` carrying the handshake client name (sanitized with the same rules), bound to the product credentials the request uses: the presented `X-*-Key` headers, or, on the OAuth bearer path, the managed keys held for the token's grant. It does not expire. The session id is optional attribution only: a missing, tampered or other-credential session id is never rejected, the request is simply served without the token's name.
 3. **`User-Agent` fallback.** The leading product token of the `User-Agent` header (for example `Cursor/1.2 (mac)` becomes `cursor`), sanitized the same way. Generic browser, HTTP-library and runtime tokens (such as `Mozilla`, `node`, `undici`, `curl`, `axios`, `python-requests`, `okhttp`, `PostmanRuntime`) are never used as labels, so no label is sent when nothing better is available.
 
 Customers whose MCP client does not echo the session id, or whose `User-Agent` is generic, can set the header in their MCP JSON config:

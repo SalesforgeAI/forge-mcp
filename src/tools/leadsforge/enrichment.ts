@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiClient } from "../../api-client.js";
 import { handleTool, buildQuery, idempotency } from "../../helpers.js";
+import { reads, acts } from "../annotations.js";
 
 const personInput = z.strictObject({
   firstName: z.string().optional(),
@@ -24,11 +25,11 @@ const syncEnrichmentInput = {
 
 const enrichmentInput = {
   personIDs: z.array(z.string()).optional().describe("Person IDs from a prior leadsforge_search (max 500). Provide either this OR `people`."),
-  people: z.array(personInput).optional().describe("Free-form people to enrich (no prior search needed). Each: { firstName?, lastName?, company?, companyDomain?, linkedinURL?, externalID? }. companyDomain beats company name. externalID is echoed back on the result. Max 500. Provide either this OR `personIDs`."),
-  webhookURL: z.string().optional().describe("Webhook URL for completion notification"),
+  people: z.array(personInput).optional().describe("People to enrich without a prior search (max 500). companyDomain beats company. externalID is echoed back on the result. Provide either this OR `personIDs`."),
+  webhookURL: z.string().optional().describe("URL to notify when the job is done"),
   clientRequestID: z.string().optional().describe("Client request ID for tracking (max 128 chars)"),
   saveToList: z.boolean().optional().describe("Also save the enriched people into a LeadsForge list"),
-  idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the job already created instead of a second one"),
+  idempotencyKey: z.string().optional().describe("Send the same key to retry safely: a repeat returns the first job"),
 };
 
 const enrichmentSchema = z.strictObject(enrichmentInput);
@@ -51,6 +52,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_enrich_emails",
     {
+      ...acts("Find emails with Leadsforge"),
       description: "Find email addresses. Async — returns a jobID; poll leadsforge_get_enrichment_job and fetch results with leadsforge_get_enrichment_results.",
       inputSchema: enrichmentSchema,
     },
@@ -63,6 +65,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_enrich_phones",
     {
+      ...acts("Find phone numbers with Leadsforge"),
       description: "Find phone numbers. Async — returns a jobID; poll leadsforge_get_enrichment_job and fetch results with leadsforge_get_enrichment_results.",
       inputSchema: enrichmentSchema,
     },
@@ -75,6 +78,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_enrich_linkedin",
     {
+      ...acts("Find LinkedIn profiles with Leadsforge"),
       description: "Find LinkedIn profiles. Async — returns a jobID; poll leadsforge_get_enrichment_job and fetch results with leadsforge_get_enrichment_results.",
       inputSchema: enrichmentSchema,
     },
@@ -87,6 +91,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_enrichment_job",
     {
+      ...reads("Get Leadsforge enrichment job"),
       description: "Get status of a LeadsForge enrichment job",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Enrichment job ID"),
@@ -98,6 +103,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_get_enrichment_results",
     {
+      ...reads("Get Leadsforge enrichment results"),
       description: "Get results of a LeadsForge enrichment job",
       inputSchema: z.strictObject({
         jobID: z.string().describe("Enrichment job ID"),
@@ -112,6 +118,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_enrich_email_sync",
     {
+      ...acts("Find one person's email with Leadsforge"),
       description: "Find one person's work email and get it in the same response, no job polling. Identify them with personID, linkedinURL, or firstName + lastName + companyDomain. Costs 1 credit on a hit, a miss is free.",
       inputSchema: syncEnrichmentSchema,
     },
@@ -121,6 +128,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_enrich_phone_sync",
     {
+      ...acts("Find one person's phone number with Leadsforge"),
       description: "Find one person's phone number and get it in the same response, no job polling. Identify them with personID, linkedinURL, or firstName + lastName + companyDomain. Costs 10 credits on a hit, a miss is free.",
       inputSchema: syncEnrichmentSchema,
     },
@@ -130,6 +138,7 @@ export function registerLeadsforgeEnrichmentTools(server: McpServer, client: Api
   server.registerTool(
     "leadsforge_list_enrichment_jobs",
     {
+      ...reads("List Leadsforge enrichment jobs"),
       description: "List past and running enrichment jobs, newest first",
       inputSchema: z.strictObject({
         limit: z.number().optional().describe("Max jobs (1-100; defaults to 25)"),

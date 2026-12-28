@@ -1,9 +1,11 @@
-import { clientHeaderName } from "./client-session.js";
 import { setTimeout as sleep } from "node:timers/promises";
+import { isRevokedKey, revokedKeyMessage, type ClientNameSource } from "./api-client.js";
+import { clientHeaderName } from "./client-session.js";
 import { log, loggedFetch } from "./logging.js";
 
-const CORE_BASE_URL = "https://api.salesforge.ai/public/v2";
-const MULTICHANNEL_BASE_URL = "https://multichannel-api.salesforge.ai/public";
+// Production unless the deployment points at another environment, such as dev.
+const CORE_BASE_URL = process.env.SALESFORGE_API_URL?.trim() || "https://api.salesforge.ai/public/v2";
+const MULTICHANNEL_BASE_URL = process.env.SALESFORGE_MULTICHANNEL_API_URL?.trim() || "https://multichannel-api.salesforge.ai/public";
 
 /**
  * Salesforge answers 429 when an account goes over its public API rate limit. It rejects the request
@@ -55,12 +57,19 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
 
 export class SalesforgeClient {
   private apiKey: string;
+  private onUnauthorized?: () => void;
 
-  constructor(apiKey: string, private getClientName?: () => string | undefined) {
+  constructor(apiKey: string, onUnauthorized?: () => void, private getClientName?: ClientNameSource) {
     if (!apiKey) {
       throw new Error("SALESFORGE_API_KEY is required");
     }
     this.apiKey = apiKey;
+    this.onUnauthorized = onUnauthorized;
+  }
+
+  /** Multichannel validates the same Salesforge key, so a 401 from either service means the key is gone. */
+  private rejectRevokedKey(resp: Response): void {
+    if (isRevokedKey(resp, this.onUnauthorized)) throw new SalesforgeApiError(401, revokedKeyMessage("Salesforge"));
   }
 
   async coreGet<T>(path: string, query?: QueryParams): Promise<T> {
@@ -79,10 +88,6 @@ export class SalesforgeClient {
   /** Delete a core Salesforge resource. */
   async coreDelete<T>(path: string): Promise<T> {
     return this.request<T>("DELETE", CORE_BASE_URL, path);
-  }
-
-  async corePut<T>(path: string, body?: unknown): Promise<T> {
-    return this.request<T>("PUT", CORE_BASE_URL, path, undefined, body);
   }
 
   async mcGet<T>(path: string, query?: QueryParams): Promise<T> {
@@ -117,6 +122,14 @@ export class SalesforgeClient {
     });
   }
 
+  /** Provide authorization and attribution for both JSON and raw responses. */
+  private requestHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: this.apiKey, "X-Source": "forge-mcp" };
+    const clientName = clientHeaderName(this.getClientName?.());
+    if (clientName) headers["X-MCP-Client"] = clientName;
+    return headers;
+  }
+
   /**
    * Send a request and read its successful response with onOk. A 429 is sent again after the wait
    * Salesforge asks for; any other failure, or a 429 that is out of retries, throws.
@@ -125,6 +138,7 @@ export class SalesforgeClient {
     for (let attempt = 0; ; attempt++) {
       // A 429 that will be retried is returned, not thrown, so it is not logged as a failed request.
       const outcome = await loggedFetch("Salesforge", url, init, async (resp): Promise<{ result: T } | { waitMs: number }> => {
+        this.rejectRevokedKey(resp);
         if (resp.ok) return { result: await onOk(resp) };
 
         const retryAfterMs = parseRetryAfter(resp.headers.get("retry-after"));
@@ -140,14 +154,6 @@ export class SalesforgeClient {
       log("warn", "upstream.request.rate_limited", { product: "Salesforge", attempt: attempt + 1, waitMs: outcome.waitMs });
       await sleep(outcome.waitMs);
     }
-  }
-
-  /** Provide authorization and attribution for both JSON and raw responses. */
-  private requestHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { Authorization: this.apiKey, "X-Source": "forge-mcp" };
-    const clientName = clientHeaderName(this.getClientName?.());
-    if (clientName) headers["X-MCP-Client"] = clientName;
-    return headers;
   }
 
   private async request<T>(

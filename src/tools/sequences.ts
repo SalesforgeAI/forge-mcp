@@ -2,6 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { SalesforgeClient } from "../client.js";
 import { handleTool, enc, buildQuery } from "../helpers.js";
+import { reads, adds, changes, acts } from "./annotations.js";
+import { anyObject, listedAs } from "./listing.js";
 
 const sequenceLeadSequenceId = z.string().regex(/^[0-9]+$/)
   .refine((value) => Number(value) >= 1 && Number(value) <= 2147483647, "Sequence ID must be between 1 and 2147483647")
@@ -12,6 +14,18 @@ const scheduleDay = z.strictObject({
   from: z.number().int().min(0).max(23),
   to: z.number().int().min(0).max(23),
 });
+
+const weekSchedule = z.strictObject({
+  monday: scheduleDay.optional(),
+  tuesday: scheduleDay.optional(),
+  wednesday: scheduleDay.optional(),
+  thursday: scheduleDay.optional(),
+  friday: scheduleDay.optional(),
+  saturday: scheduleDay.optional(),
+  sunday: scheduleDay.optional(),
+});
+
+const weekScheduleNote = "Sending hours (0-23) per day, monday to sunday, e.g. { monday: { enabled: true, from: 9, to: 17 } }";
 
 const sequenceStepVariant = z.strictObject({
   metadata: z.strictObject({
@@ -67,6 +81,13 @@ const sequenceStep = z.strictObject({
   },
 });
 
+/** A step as the tool list shows it, where the steps in its branches would nest without end. */
+const listedStep = sequenceStep.extend({
+  variants: z.array(anyObject).optional().describe("Message variants (action steps only), each { metadata: { name?, subject? (send_email only), message? }, exposureInPercentage: 0-100, isEnabled: true or false }. The percentages of enabled variants must sum to 100"),
+  metadata: anyObject.optional().describe("Condition configuration (condition steps only): { allowedValidationStatuses: [...] } for check_email_validation_status"),
+  branches: anyObject.optional().describe("Condition steps only: steps per branch keyed by branch name, e.g. { \"yes\": [...], \"no\": [...] }, with the same fields as this step. A missing or empty branch ends the sequence on that path"),
+});
+
 function seqPath(workspaceId: string, sequenceId?: string) {
   const base = `/multichannel/workspaces/${enc(workspaceId)}/sequences`;
   return sequenceId ? `${base}/${enc(sequenceId)}` : base;
@@ -76,6 +97,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "list_sequences",
     {
+      ...reads("List sequences"),
       description: "List multichannel sequences (email + LinkedIn) in a workspace. These have numeric IDs. For legacy email-only sequences (IDs prefixed with seq_), use the core API.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -90,15 +112,15 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "list_sequence_leads",
     {
+      ...reads("List sequence leads"),
       description: [
-        "List leads enrolled in a multichannel sequence. Each entry contains contact details in lead, current sequence enrollment state in enrollment, and timeline steps in execution order.",
-        "Each step includes available message content, replyContent, sender, delivery, engagement, and error details. Optional fields are omitted when unavailable or inapplicable. Sender identifies the profile and mailbox assigned to the step, with current profile details.",
-        "replyContent is the earliest stored reply associated with the step, regardless of current enrollment status. Replies are matched by task; unlinked replies are matched to the latest preceding execution on the same channel. It represents one reply, not the full conversation.",
-        "executionStatus describes step processing. scheduledAt is the planned execution time, subject to sequence and sender availability; blockedByLeadStatus identifies an enrollment status preventing a pending or scheduled step from running.",
-        "delivery applies to email, LinkedIn messages, and InMail. Its status is unknown, sent, or email-only bounced. Sent records a send without confirming receipt or reading. LinkedIn sends require a message associated with the step and omit sentAt. Email engagement counts are recorded events; zero counts do not establish tracking availability.",
-        "Pagination applies to leads, including when filtering by leadIds. Each lead includes its available timeline without separate pagination.",
+        "List leads enrolled in a multichannel sequence, with their contact details (lead), enrollment state (enrollment) and steps in execution order.",
+        "Each step has the message content, replyContent, sender (the profile and mailbox assigned to it), delivery, engagement and error details, where available.",
+        "replyContent is only the earliest reply to the step, not the full conversation.",
+        "scheduledAt is the planned time, subject to sequence and sender availability; blockedByLeadStatus is the enrollment status that keeps a pending or scheduled step from running.",
+        "delivery covers email, LinkedIn messages and InMail: unknown, sent (which doesn't confirm receipt) or, for email, bounced. LinkedIn sends have no sentAt. Email engagement counts of zero can also mean tracking is off.",
+        "Pages are of leads, each with all its steps.",
       ].join(" "),
-      annotations: { readOnlyHint: true },
       inputSchema: z.object({
         workspaceId: z.string().min(1).describe("Workspace ID"),
         sequenceId: sequenceLeadSequenceId,
@@ -109,7 +131,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
         openedEmailsOnly: z.boolean().optional().describe("Only leads with recorded email opens"),
         inSubsequence: z.boolean().optional().describe("Only leads moved to a subsequence"),
         leadIds: z.array(z.string().min(1).regex(/^[^,]+$/)).min(1).optional().describe("Filter by lead IDs; use a single ID to look up one lead"),
-        sortBy: z.enum(["recently_contacted", "least_recently_contacted", "recently_updated", "recently_added", "oldest_added"]).default("recently_updated").describe("Sort by enrollment update time (recently_updated), enrollment creation time (recently_added/oldest_added), or contact activity (recently_contacted/least_recently_contacted). Also selects the timestamp used by from and to. Defaults to recently_updated"),
+        sortBy: z.enum(["recently_contacted", "least_recently_contacted", "recently_updated", "recently_added", "oldest_added"]).default("recently_updated").describe("By enrollment update (recently_updated, the default), enrollment creation (recently_added, oldest_added) or contact activity (recently_contacted, least_recently_contacted). from and to apply to the same time"),
         sortOrder: z.enum(["asc", "desc"]).optional().describe("Sort direction; defaults to desc. least_recently_contacted and oldest_added always use asc"),
         from: z.iso.date().optional().describe("Inclusive UTC start date (YYYY-MM-DD); requires to"),
         to: z.iso.date().optional().describe("Inclusive UTC end date (YYYY-MM-DD); requires from"),
@@ -133,6 +155,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "create_sequence",
     {
+      ...adds("Create sequence"),
       description: "Create a new multichannel sequence (supports email + LinkedIn channels)",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -149,7 +172,8 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "create_sequence_with_steps",
     {
-      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request, instead of create_sequence plus one create_action_node/create_condition_node call per step. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically.",
+      ...adds("Create sequence with steps"),
+      description: "Create a multichannel sequence together with its whole step tree (actions, conditions and their branches), settings and schedule in one request. Steps in a list run one after another; a condition must be the last step of its list and the steps after it go in its branches (e.g. yes/no). Nothing is created if any step is invalid. Required follow-up conditions (e.g. request accepted within days after a LinkedIn connection request) are not added automatically.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         name: z.string().min(1).describe("Sequence name"),
@@ -157,16 +181,9 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
         timezone: z.string().min(1).describe("IANA timezone (e.g. America/New_York)"),
         kind: z.enum(["primary", "subsequence"]).optional().describe("Sequence kind (default primary)"),
         settings: sequenceSettings.optional().describe("Sequence settings, same fields as update_sequence_settings"),
-        schedule: z.strictObject({
-          monday: scheduleDay.optional(),
-          tuesday: scheduleDay.optional(),
-          wednesday: scheduleDay.optional(),
-          thursday: scheduleDay.optional(),
-          friday: scheduleDay.optional(),
-          saturday: scheduleDay.optional(),
-          sunday: scheduleDay.optional(),
-        }).optional().describe("Sending schedule per day of week (from/to are hours 0-23). Days left out are disabled; omit schedule entirely for the default Monday-Friday 8-18"),
-        steps: z.array(sequenceStep).min(1).describe("Steps that run one after another from the start of the sequence"),
+        schedule: listedAs(anyObject, weekSchedule).optional()
+          .describe(`${weekScheduleNote}. Days left out are disabled; omit schedule entirely for the default Monday-Friday 8-18`),
+        steps: listedAs(z.array(listedStep).min(1), z.array(sequenceStep)).describe("Steps that run one after another from the start of the sequence"),
       },
     },
     ({ workspaceId, ...body }) =>
@@ -176,6 +193,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "get_sequence",
     {
+      ...reads("Get sequence"),
       description: "Get multichannel sequence details by numeric ID",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -189,6 +207,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "update_sequence",
     {
+      ...changes("Update sequence"),
       description: "Update a multichannel sequence (name, description, timezone)",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -205,6 +224,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "delete_sequence",
     {
+      ...changes("Delete sequence"),
       description: "Delete a multichannel sequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -218,7 +238,8 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "launch_sequence",
     {
-      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured)",
+      ...acts("Launch sequence", { idempotentHint: true }),
+      description: "Activate/launch a multichannel sequence (must have nodes and sender profiles configured). Large sequences return status `launching` and become `active` when preparation finishes; `failed` requires support.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -231,7 +252,8 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "set_sequence_status",
     {
-      description: "Pause or activate a multichannel sequence",
+      ...acts("Pause or resume sequence", { idempotentHint: true }),
+      description: "Pause or activate a multichannel sequence. Activating a paused sequence resumes sending, and activating a draft launches it. Returns 409 while the sequence is `launching` or `failed`.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
@@ -245,6 +267,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "get_sequence_schedule",
     {
+      ...reads("Get sequence schedule"),
       description: "Get the sending schedule for a multichannel sequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -258,20 +281,13 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "update_sequence_schedule",
     {
+      ...changes("Update sequence schedule"),
       description: "Update the sending schedule for a multichannel sequence. Each day has enabled (boolean), from (hour 0-23), and to (hour 0-23).",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
         sequenceId: z.string().describe("Sequence ID"),
         timezone: z.string().describe("IANA timezone string (e.g. 'America/New_York', 'Asia/Kolkata')"),
-        schedule: z.object({
-          monday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          tuesday:   z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          wednesday: z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          thursday:  z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          friday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          saturday:  z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-          sunday:    z.object({ enabled: z.boolean(), from: z.number().int().min(0).max(23), to: z.number().int().min(0).max(23) }).optional(),
-        }).describe("Schedule per day of week"),
+        schedule: listedAs(anyObject, weekSchedule).describe(weekScheduleNote),
       },
     },
     ({ workspaceId, sequenceId, timezone, schedule }) =>
@@ -281,6 +297,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "get_sequence_settings",
     {
+      ...reads("Get sequence settings"),
       description: "Get settings for a multichannel sequence",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
@@ -294,6 +311,7 @@ export function registerSequenceTools(server: McpServer, client: SalesforgeClien
   server.registerTool(
     "update_sequence_settings",
     {
+      ...changes("Update sequence settings"),
       description: "Update settings for a multichannel sequence. Takes the same fields as the create_sequence_with_steps settings. Turning oooAutoResumeEnabled off cancels the scheduled resumes of out of office leads; changing oooAutoResumeBufferDays recalculates them.",
       inputSchema: {
         workspaceId: z.string().describe("Workspace ID"),
