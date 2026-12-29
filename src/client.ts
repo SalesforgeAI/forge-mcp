@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { isRevokedKey, revokedKeyMessage } from "./api-client.js";
+import { isRevokedKey, revokedKeyMessage, type ClientNameSource } from "./api-client.js";
+import { clientHeaderName } from "./client-session.js";
 import { log, loggedFetch } from "./logging.js";
 
 // Production unless the deployment points at another environment, such as dev.
@@ -58,7 +59,7 @@ export class SalesforgeClient {
   private apiKey: string;
   private onUnauthorized?: () => void;
 
-  constructor(apiKey: string, onUnauthorized?: () => void) {
+  constructor(apiKey: string, onUnauthorized?: () => void, private getClientName?: ClientNameSource) {
     if (!apiKey) {
       throw new Error("SALESFORGE_API_KEY is required");
     }
@@ -111,7 +112,7 @@ export class SalesforgeClient {
 
   async coreGetRaw(path: string): Promise<{ contentType: string; data: string }> {
     const url = `${CORE_BASE_URL}${path}`;
-    const init = { method: "GET", headers: { Authorization: this.apiKey, "X-Source": "forge-mcp" } };
+    const init = { method: "GET", headers: this.requestHeaders() };
     return this.send(url, init, async (resp) => {
       const buffer = await resp.arrayBuffer();
       return {
@@ -119,6 +120,14 @@ export class SalesforgeClient {
         data: Buffer.from(buffer).toString("base64"),
       };
     });
+  }
+
+  /** Provide authorization and attribution for both JSON and raw responses. */
+  private requestHeaders(): Record<string, string> {
+    const headers: Record<string, string> = { Authorization: this.apiKey, "X-Source": "forge-mcp" };
+    const clientName = clientHeaderName(this.getClientName?.());
+    if (clientName) headers["X-MCP-Client"] = clientName;
+    return headers;
   }
 
   /**
@@ -169,11 +178,7 @@ export class SalesforgeClient {
       if (qs) url += `?${qs}`;
     }
 
-    const headers: Record<string, string> = {
-      Authorization: this.apiKey,
-      Accept: "application/json",
-      "X-Source": "forge-mcp",
-    };
+    const headers: Record<string, string> = { ...this.requestHeaders(), Accept: "application/json" };
 
     const init: RequestInit = { method, headers };
 

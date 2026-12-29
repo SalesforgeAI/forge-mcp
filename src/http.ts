@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 
 import { createHttpApp } from "./app.js";
+import { createClientSessions } from "./client-session.js";
 import { errorFields, log, startRuntimeLogging } from "./logging.js";
 import { createResourceServer, loadResourceServerConfig, oauthEnabled } from "./oauth/resource-server.js";
 
 // With OAUTH_ENABLED unset the server is exactly the header-key server it was.
 const oauth = oauthEnabled() ? createResourceServer(loadResourceServerConfig()) : undefined;
-const app = createHttpApp(oauth);
+const sessionSecret = process.env.MCP_CLIENT_SESSION_SECRET;
+const clientSessions = sessionSecret ? createClientSessions(sessionSecret) : undefined;
+const app = createHttpApp(oauth, clientSessions);
 
 const stopRuntimeLogging = startRuntimeLogging();
 process.on("uncaughtExceptionMonitor", (error, origin) => {

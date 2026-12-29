@@ -1,4 +1,8 @@
+import { clientHeaderName } from "./client-session.js";
 import { loggedFetch } from "./logging.js";
+
+/** Reads the MCP client name at request time, because an HTTP client name is only known once the request is parsed. */
+export type ClientNameSource = () => string | undefined;
 
 export class ApiError extends Error {
   constructor(
@@ -39,17 +43,18 @@ export class ApiClient {
     private product: string,
     private onUnauthorized?: () => void,
     private headers?: Record<string, string>,
+    private getClientName?: ClientNameSource,
   ) {}
 
   /** The same client, sending these headers too. */
   withHeaders(headers: Record<string, string>): ApiClient {
-    return new ApiClient(this.apiKey, this.baseUrl, this.product, this.onUnauthorized, { ...this.headers, ...headers });
+    return new ApiClient(this.apiKey, this.baseUrl, this.product, this.onUnauthorized, { ...this.headers, ...headers }, this.getClientName);
   }
 
   /** The same client on another version of the product's API, e.g. /public/v1 to /public/v2. */
   withVersion(version: string): ApiClient {
     const baseUrl = this.baseUrl.replace(/\/v\d+\/?$/, `/${version}`);
-    return new ApiClient(this.apiKey, baseUrl, this.product, this.onUnauthorized, this.headers);
+    return new ApiClient(this.apiKey, baseUrl, this.product, this.onUnauthorized, this.headers, this.getClientName);
   }
 
   async get<T>(path: string, query?: Record<string, string | string[]>): Promise<T> {
@@ -114,6 +119,9 @@ export class ApiClient {
       ...this.headers,
       ...extraHeaders,
     };
+
+    const clientName = clientHeaderName(this.getClientName?.());
+    if (clientName) headers["X-MCP-Client"] = clientName;
 
     const init: RequestInit = { method, headers };
 

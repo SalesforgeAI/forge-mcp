@@ -48,7 +48,10 @@ StreamableHTTPServerTransport.prototype.handleRequest = async function (...args)
 };
 
 /** Supply a deterministic upstream response for an actual SDK tool call. */
-globalThis.fetch = async () => new Response(JSON.stringify({ accountId: "test-account" }), {
+globalThis.fetch = async (_url, init) => new Response(JSON.stringify({
+  accountId: "test-account",
+  ...(mode === "client-header" ? { client: new Headers(init.headers).get("X-MCP-Client") } : {}),
+}), {
   headers: { "Content-Type": "application/json" },
 });
 

@@ -8,6 +8,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import express from "express";
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
 import { createHttpApp } from "../src/app.js";
+import { createClientSessions } from "../src/client-session.js";
 import { SalesforgeClient } from "../src/client.js";
 import { createResourceServer } from "../src/oauth/resource-server.js";
 import { buildProductClients } from "../src/product-clients.js";
@@ -68,13 +69,13 @@ async function startIssuer(t: TestContext): Promise<Issuer> {
 
 const resourceUrl = "http://localhost:3000/mcp";
 
-async function start(t: TestContext, { oauthOn = true } = {}) {
+async function start(t: TestContext, { oauthOn = true, sessionSecret }: { oauthOn?: boolean; sessionSecret?: string } = {}) {
   const issuer = await startIssuer(t);
   const oauth = oauthOn ? createResourceServer({
     issuer: issuer.url, resource: resourceUrl, jwksUrl: `${issuer.url}/.well-known/jwks.json`,
     credentialsUrl: issuer.url, credentialsSecret: SECRET, scopes: ["full_access"],
   }) : undefined;
-  const server = createHttpApp(oauth).listen(0, "127.0.0.1");
+  const server = createHttpApp(oauth, sessionSecret ? createClientSessions(sessionSecret) : undefined).listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, issuer };
@@ -138,6 +139,26 @@ test("a token opens /mcp with only its grant's products; header keys still win",
   const headerTools = await listTools(base, { "X-Primeforge-Key": "pf-key", Authorization: `Bearer ${token}` });
   assert.ok(headerTools.some((name) => name.startsWith("primeforge_")));
   assert.ok(!headerTools.includes("mailforge_list_workspaces"), "header keys take precedence over a bearer token");
+});
+
+test("a bearer-token request tells the product the MCP client, through the header, a session token or the User-Agent", async (t) => {
+  const { base, issuer } = await start(t, { sessionSecret: "test signing secret shared by two HTTP replicas" });
+  issuer.grants.set("grt_1", { mailforge: { key: "mf-key", keyId: "k-mf" } });
+  const auth = { Authorization: `Bearer ${await issuer.sign()}` };
+
+  const received: Array<string | null> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    if (new URL(input instanceof Request ? input.url : input).host !== "api.mailforge.ai") return realFetch(input, init);
+    received.push(new Headers(init?.headers).get("X-MCP-Client"));
+    return Promise.resolve(new Response("{}", { status: 200 }));
+  };
+  t.after(() => { globalThis.fetch = realFetch; });
+
+  // The session token issued on initialize is bound to the plaintext managed keys and survives a header-less call.
+  await withClient(base, { ...auth, "User-Agent": "Some-Tool/1" }, (client) => client.callTool({ name: "mailforge_list_workspaces", arguments: {} }));
+  await withClient(base, { ...auth, "X-MCP-Client": "my-agent" }, (client) => client.callTool({ name: "mailforge_list_workspaces", arguments: {} }));
+  assert.deepEqual(received, ["test", "my-agent"], "the handshake name carries to the call; the explicit header wins");
 });
 
 test("every tool's name says which product it belongs to", async () => {
