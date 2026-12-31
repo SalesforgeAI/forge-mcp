@@ -44,6 +44,7 @@ import { registerMailforgeDomainTools } from "./tools/mailforge/domains.js";
 import { registerMailforgeMailboxTools } from "./tools/mailforge/mailboxes.js";
 import { registerCalendioLeadLinkTools } from "./tools/calendio/lead-links.js";
 import { registerCalendioMeetingLinkTools } from "./tools/calendio/meeting-links.js";
+import { registerCalendioMeetingTools } from "./tools/calendio/meetings.js";
 import { registerCalendioLinkGroupTools } from "./tools/calendio/link-groups.js";
 import { registerCalendioWebhookTools } from "./tools/calendio/webhooks.js";
 import { registerCalendioWorkspaceTools } from "./tools/calendio/workspaces.js";
@@ -132,6 +133,7 @@ export function createServer(clients: ProductClients): McpServer {
     const c = clients.calendio;
     registerCalendioWorkspaceTools(server, c);
     registerCalendioLeadLinkTools(server, c);
+    registerCalendioMeetingTools(server, c);
     registerCalendioMeetingLinkTools(server, c);
     registerCalendioLinkGroupTools(server, c);
     registerCalendioWebhookTools(server, c);
